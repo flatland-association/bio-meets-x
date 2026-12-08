@@ -1,6 +1,6 @@
 import pytest
 
-from classes import Asset, ConditionState, Network
+from src.classes import Asset, ConditionState, Network
 
 
 def test_condition_states_are_ordered_from_best_to_worst():

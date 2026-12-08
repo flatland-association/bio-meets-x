@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from classes import ConditionState, Network
+from src.classes import ConditionState, Network
 
 
 @dataclass(frozen=True, slots=True)

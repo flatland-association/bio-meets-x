@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from osm_pipeline import load_rail_geojson
+from src.osm_pipeline import load_rail_geojson
 
 
 def test_loader_returns_only_line_features():
@@ -20,6 +20,14 @@ def test_loader_returns_only_line_features():
             },
             {
                 "type": "Feature",
+                "geometry": {
+                    "type": "LineString",
+                    "coordinates": [[8.2, 47.4], [8.3, 47.5]],
+                },
+                "properties": {"highway": "primary", "name": "Not rail"},
+            },
+            {
+                "type": "Feature",
                 "geometry": {"type": "Point", "coordinates": [8.25, 47.45]},
                 "properties": {"railway": "station", "name": "Test station"},
             },
@@ -28,10 +36,11 @@ def test_loader_returns_only_line_features():
 
     features = load_rail_geojson(io.StringIO(json.dumps(document)))
 
-    assert len(features) == 1
+    assert len(features) == 2
     assert features[0].geometry_type == "LineString"
     assert features[0].coordinates == ((8.2, 47.4), (8.3, 47.5))
     assert features[0].properties["railway"] == "rail"
+    assert features[1].properties["highway"] == "primary"
 
 
 def test_loader_rejects_non_feature_collection():

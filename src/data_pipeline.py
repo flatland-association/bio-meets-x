@@ -7,7 +7,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import IO, Mapping
 
-from classes import Asset, ConditionState, Network
+from src.classes import Asset, ConditionState, Network
 
 
 DEFAULT_CONDITION_PROBABILITIES = MappingProxyType(

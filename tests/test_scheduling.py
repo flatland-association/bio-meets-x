@@ -1,7 +1,7 @@
 import pytest
 
-from classes import Asset, ConditionState, Network
-from scheduling import MaintenancePolicy, RepairAction, Schedule, evaluate_schedule
+from src.classes import Asset, ConditionState, Network
+from src.scheduling import MaintenancePolicy, RepairAction, Schedule, evaluate_schedule
 
 
 def make_network(*conditions):

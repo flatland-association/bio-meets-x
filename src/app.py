@@ -5,7 +5,7 @@ import folium
 import streamlit as st
 from streamlit_folium import st_folium
 
-from osm_pipeline import load_rail_geojson
+from src.osm_pipeline import load_rail_geojson
 
 
 DEFAULT_GEOJSON = Path(

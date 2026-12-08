@@ -1,4 +1,4 @@
-import classes
+import src.classes as classes
 
 
 def test_domain_types_are_available_from_classes_module():

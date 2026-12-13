@@ -1,0 +1,27 @@
+from pathlib import Path
+
+from osm_extract import BoundingBox
+from src.station_graph import StationGraph, build_station_graph_from_pbf
+
+
+SWISS_EXAMPLE_PBF = Path(
+    r"C:\Users\sean\Desktop\flock_labs_data\BioX_data\study_area.osm.pbf"
+)
+SWISS_EXAMPLE_OSMIUM = Path(
+    r"C:\Users\sean\miniforge3\envs\osmium\Library\bin\osmium.exe"
+)
+SWISS_EXAMPLE_BBOX = BoundingBox(8.1886, 47.4019, 8.4214, 47.5094)
+
+
+def build_swiss_example_graph(
+    source_pbf: str | Path | None = None,
+    *,
+    osmium: str | Path | None = None,
+) -> StationGraph:
+    pbf_path = Path(source_pbf).expanduser().resolve() if source_pbf is not None else SWISS_EXAMPLE_PBF
+    osmium_path = Path(osmium).expanduser().resolve() if osmium is not None else SWISS_EXAMPLE_OSMIUM
+    return build_station_graph_from_pbf(
+        pbf_path,
+        SWISS_EXAMPLE_BBOX,
+        osmium=osmium_path,
+    )

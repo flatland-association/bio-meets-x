@@ -15,10 +15,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import IO
 
+from src.scheduling import _CONDITION_SCORES
+
 SCHEMA_VERSION = 1
 CONDITIONS = ("ZK1", "ZK2", "ZK3", "ZK4", "ZK5")
 WINDOW_HOURS = 12
 DAY_SHIFT_START_HOUR = 6
+# Same per-state scores as the optimizer objective, keyed by state name.
+CONDITION_SCORES = {state.name: score for state, score in _CONDITION_SCORES.items()}
 
 STATUS_PLANNED = "planned"
 STATUS_IN_PROGRESS = "in progress"
@@ -181,3 +185,37 @@ def action_rows(result: dict, solution: dict, window: int | None = None) -> list
             }
         )
     return rows
+
+
+def condition_score_timeline(result: dict, solution: dict) -> list[float]:
+    """Mean condition score at each window, plus one value after the horizon.
+
+    The last value equals the solution's ``network_condition_score`` objective.
+    """
+    return [
+        sum(CONDITION_SCORES[state["condition"]] for state in asset_states_at(result, solution, window).values())
+        / len(result["network"]["assets"])
+        for window in range(window_count_of(result) + 1)
+    ]
+
+
+def change_windows(result: dict, solution: dict) -> list[int]:
+    """Windows in which a repair starts or a repaired connection reopens."""
+    windows = set()
+    for action in solution["actions"]:
+        windows.add(action["start_window"])
+        windows.add(action["start_window"] + action["duration_windows"])
+    return sorted(window for window in windows if window < window_count_of(result))
+
+
+def events_at(result: dict, solution: dict, window: int) -> list[dict]:
+    """Repairs that start in ``window`` and connections that reopen in it."""
+    assets = {asset["asset_id"]: asset for asset in result["network"]["assets"]}
+    events = []
+    for action in sorted(solution["actions"], key=lambda item: item["asset_id"]):
+        asset = assets[action["asset_id"]]
+        if action["start_window"] == window:
+            events.append({"asset_id": asset["asset_id"], "connection": connection_label(result, asset), "event": "closes"})
+        if action["start_window"] + action["duration_windows"] == window:
+            events.append({"asset_id": asset["asset_id"], "connection": connection_label(result, asset), "event": "reopens"})
+    return events

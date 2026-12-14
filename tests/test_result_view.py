@@ -120,3 +120,29 @@ def test_sample_result_is_valid_and_reproducible():
     for solution in result["solutions"]:
         peak = max(rv.repairs_per_window(result, solution), default=0)
         assert peak == solution["objectives"]["peak_repairs_per_window"]
+
+
+def test_condition_timeline_ends_at_the_objective():
+    result = _load(build_sample_result(seed=7))
+    for solution in result["solutions"]:
+        timeline = rv.condition_score_timeline(result, solution)
+        assert len(timeline) == rv.window_count_of(result) + 1
+        assert timeline[-1] == pytest.approx(solution["objectives"]["network_condition_score"], abs=1e-4)
+
+
+def test_condition_timeline_improves_only_after_repairs_finish():
+    result = _load(_result())
+    timeline = rv.condition_score_timeline(result, result["solutions"][0])
+    # ZK4 (4.5) + ZK3 (3.5); bc -> ZK2 after window 2; ab -> ZK1 after window 2
+    assert timeline == [4.0, 4.0, 4.0, 2.0, 2.0]
+
+
+def test_change_windows_and_events():
+    result = _load(_result())
+    solution = result["solutions"][0]
+    assert rv.change_windows(result, solution) == [1, 2, 3]
+    assert rv.events_at(result, solution, 3) == [
+        {"asset_id": "ab", "connection": "A – B", "event": "reopens"},
+        {"asset_id": "bc", "connection": "B – C", "event": "reopens"},
+    ]
+    assert [event["event"] for event in rv.events_at(result, solution, 1)] == ["closes"]

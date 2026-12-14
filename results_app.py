@@ -1,38 +1,50 @@
-"""Streamlit viewer for optimizer results: Pareto picker, network map with a
-time-window stepper, repair Gantt chart and repair table.
+"""Streamlit viewer for optimizer results.
+
+Pick a Pareto solution, then step (or play) through the time windows: the map
+shows which connections are closed and the condition of the others, the
+timeline shows the repair schedule and the repair load. Most elements are
+clickable and drive each other:
+
+- Pareto point            -> select that solution
+- Gantt bar / table row    -> jump to the repair's start window, focus the connection
+- Load bar / condition dot -> jump to that window
+- Connection on the map    -> focus it (highlighted on map, Gantt and table)
 
 Run with:  streamlit run results_app.py
 """
 
+import io
 from datetime import timedelta
 from pathlib import Path
 
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
+import plotly.io as pio
 import streamlit as st
+from plotly.subplots import make_subplots
 
 from src import result_view as rv
 
 SAMPLE_RESULT = Path(__file__).resolve().parent / "sample_data" / "sample_result.json"
+PLAY_INTERVAL_SECONDS = 1.0
 
+# --- Visual system -----------------------------------------------------------
+INK = "#191919"
+INK_SECONDARY = "#666666"
+GRID = "#e7e7e7"
+AXIS = "#c2c2c2"
+PRIMARY = "#257de0"
 # Ordinal blue ramp (validated: monotone lightness, single hue): darker = worse condition.
-CONDITION_COLORS = {
-    "ZK1": "#84b9f3",
-    "ZK2": "#519ced",
-    "ZK3": "#2370cd",
-    "ZK4": "#1757ac",
-    "ZK5": "#0e3d7e",
-}
-# Status "critical": reserved for closures, always paired with a text label.
+CONDITION_COLORS = {"ZK1": "#84b9f3", "ZK2": "#519ced", "ZK3": "#2370cd", "ZK4": "#1757ac", "ZK5": "#0e3d7e"}
+# Status "critical": reserved for closures, always paired with a label.
 CLOSED_COLOR = "#dc3c3d"
-CLOSED_LABEL = "⛔ Closed (under repair)"
+CLOSED_LABEL = "Closed (under repair)"
 # Categorical slots 1 and 2.
 REPAIR_COLORS = {"Full (2 windows → ZK1)": "#257de0", "Light (1 window → ZK2)": "#f47230"}
-STATION_COLOR = "#191919"
-SECONDARY_INK = "#666666"
-CURRENT_WINDOW_FILL = "rgba(25, 25, 25, 0.10)"
+NOW_FILL = "rgba(37, 125, 224, 0.13)"
+FOCUS_FILL = "rgba(25, 25, 25, 0.06)"
+FOCUS_HALO = "rgba(25, 25, 25, 0.28)"
+FONT_FAMILY = '"Source Sans Pro", "Source Sans 3", "Source Sans", sans-serif'
 
 MAP_STYLES = {
     "OpenStreetMap (muted)": "carto-positron",
@@ -40,19 +52,54 @@ MAP_STYLES = {
     "Schematic (no tiles)": "white-bg",
 }
 
-st.set_page_config(page_title="BioX repair schedule", layout="wide")
+_axis = {"gridcolor": GRID, "linecolor": AXIS, "zeroline": False, "tickfont": {"color": INK_SECONDARY}, "title": {"font": {"color": INK_SECONDARY}}}
+pio.templates["biox"] = go.layout.Template(
+    layout={
+        "font": {"family": FONT_FAMILY, "size": 12, "color": INK},
+        "paper_bgcolor": "rgba(0,0,0,0)",
+        "plot_bgcolor": "rgba(0,0,0,0)",
+        "xaxis": _axis,
+        "yaxis": _axis,
+        "hoverlabel": {"bgcolor": "#ffffff", "bordercolor": AXIS, "font": {"family": FONT_FAMILY, "color": INK, "size": 12}},
+        "legend": {"font": {"color": INK_SECONDARY}},
+        "margin": {"l": 8, "r": 8, "t": 8, "b": 8},
+    }
+)
+pio.templates.default = "plotly_white+biox"
+
+st.set_page_config(page_title="BioX repair schedule", page_icon="🛤️", layout="wide")
+st.markdown(
+    f"""
+<style>
+.block-container {{ padding-top: 2.2rem; padding-bottom: 2rem; max-width: 1500px; }}
+h1 {{ font-size: 1.9rem !important; margin-bottom: 0 !important; }}
+h3 {{ font-size: 1.1rem !important; }}
+[data-testid="stMetricValue"] {{ font-size: 1.55rem; }}
+[data-testid="stMetricLabel"] p {{ color: {INK_SECONDARY}; }}
+.biox-sub {{ color: {INK_SECONDARY}; margin-bottom: 0.8rem; }}
+.biox-badge {{ display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 0.78rem;
+    background: #fff4e5; color: #8a4b00; border: 1px solid #f6d8ad; margin-left: 8px; vertical-align: middle; }}
+.biox-window {{ font-size: 1.05rem; font-weight: 600; }}
+.biox-muted {{ color: {INK_SECONDARY}; font-size: 0.9rem; }}
+.biox-chip {{ display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; margin: 0 6px 6px 0;
+    border-radius: 999px; border: 1px solid #e3e6ea; background: #fff; font-size: 0.88rem; }}
+.biox-dot {{ width: 10px; height: 10px; border-radius: 50%; display: inline-block; }}
+.biox-legend {{ display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.85rem; color: {INK_SECONDARY}; margin-top: 4px; }}
+.biox-swatch {{ display: inline-block; width: 18px; height: 5px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }}
+</style>
+""",
+    unsafe_allow_html=True,
+)
 
 
+# --- Data --------------------------------------------------------------------
 @st.cache_data
 def _load(raw: bytes | None, path: str) -> dict:
     if raw is not None:
-        import io
-
         return rv.load_result(io.StringIO(raw.decode("utf-8")))
     return rv.load_result(path)
 
 
-# --- Data source -----------------------------------------------------------
 with st.sidebar:
     st.header("Result file")
     upload = st.file_uploader("Load a result JSON", type="json")
@@ -68,326 +115,509 @@ except (OSError, ValueError, KeyError) as error:
 window_count = rv.window_count_of(result)
 stations = {station["station_id"]: station for station in result["network"]["stations"]}
 assets = result["network"]["assets"]
+assets_by_id = {asset["asset_id"]: asset for asset in assets}
+solution_ids = [solution["id"] for solution in result["solutions"]]
 
-st.title(f"Repair schedule · {result['network']['name']}")
-if note := result.get("meta", {}).get("note"):
-    st.info(note, icon="🧪")
+# --- Session state & callbacks -------------------------------------------------
+state = st.session_state
+state.setdefault("solution_id", solution_ids[len(solution_ids) // 2])
+if state.solution_id not in solution_ids:
+    state.solution_id = solution_ids[len(solution_ids) // 2]
+state.setdefault("window", 0)
+state.setdefault("playing", False)
+state.setdefault("focus_asset", None)
+if state.focus_asset not in assets_by_id:
+    state.focus_asset = None
 
-# --- Pareto front / solution picker ----------------------------------------
-solutions_df = pd.DataFrame(
-    [
-        {
-            "id": solution["id"],
-            "Total cost": solution["objectives"]["total_cost"],
-            "Condition score": solution["objectives"]["network_condition_score"],
-            "Peak repairs / window": solution["objectives"]["peak_repairs_per_window"],
-            "Repairs": len(solution["actions"]),
-        }
-        for solution in result["solutions"]
-    ]
+
+def _first_custom(key: str) -> list | None:
+    """customdata of the first clicked point that carries any (decoration traces carry none)."""
+    event = state.get(key)
+    points = event["selection"]["points"] if event else []
+    return next((point["customdata"] for point in points if point.get("customdata")), None)
+
+
+def _set_window(window: int) -> None:
+    state.window = min(window_count - 1, max(0, int(window)))
+    state.playing = False
+
+
+def on_pareto_select() -> None:
+    if custom := _first_custom("pareto_chart"):
+        state.solution_id = int(custom[0])
+
+
+def on_timeline_select() -> None:
+    if custom := _first_custom("timeline_chart"):
+        kind, window, asset_id = custom[:3]
+        _set_window(window)
+        if kind == "action":
+            state.focus_asset = asset_id
+
+
+def on_condition_select() -> None:
+    if custom := _first_custom("condition_chart"):
+        _set_window(custom[0])
+
+
+def on_map_select() -> None:
+    if custom := _first_custom("network_map"):
+        state.focus_asset = custom[0]
+
+
+def on_table_select() -> None:
+    event = state.get("repair_table")
+    rows = event["selection"]["rows"] if event else []
+    if rows:
+        asset_id, start_window = state["_table_index"][rows[0]]
+        state.focus_asset = asset_id
+        _set_window(start_window)
+
+
+def shift_window(delta: int) -> None:
+    _set_window(state.window + delta)
+
+
+def jump_to_change(direction: int) -> None:
+    solution = rv.solution_by_id(result, state.solution_id)
+    changes = rv.change_windows(result, solution)
+    if direction > 0:
+        targets = [window for window in changes if window > state.window]
+    else:
+        targets = [window for window in changes if window < state.window]
+    if targets:
+        _set_window(targets[0] if direction > 0 else targets[-1])
+
+
+def stop_playing() -> None:
+    state.playing = False
+
+
+def focus(asset_id: str | None) -> None:
+    state.focus_asset = asset_id
+
+
+# --- Header --------------------------------------------------------------------
+meta = result.get("meta", {})
+badge = '<span class="biox-badge">sample data</span>' if meta.get("source") == "sample" else ""
+st.markdown(f"# Repair schedule{badge}", unsafe_allow_html=True)
+start = rv.window_start(result, 0)
+end = rv.window_end(result, window_count - 1)
+st.markdown(
+    f'<div class="biox-sub">{result["network"]["name"]} · {len(assets)} connections · '
+    f'{start:%d %b %Y} – {end:%d %b %Y} · {window_count} windows (day / night)</div>',
+    unsafe_allow_html=True,
 )
+if meta.get("note"):
+    with st.expander("About this data"):
+        st.write(meta["note"])
 
-st.subheader("1 · Pick a solution from the Pareto front")
-default_index = len(solutions_df) // 2
-solution_id = st.selectbox(
-    "Solution",
-    solutions_df["id"].tolist(),
-    index=default_index,
-    format_func=lambda sid: (
-        f"#{sid} · cost {rv.solution_by_id(result, sid)['objectives']['total_cost']:g} · "
-        f"condition {rv.solution_by_id(result, sid)['objectives']['network_condition_score']:.3f} · "
-        f"peak {rv.solution_by_id(result, sid)['objectives']['peak_repairs_per_window']}"
-    ),
-)
-solution = rv.solution_by_id(result, solution_id)
+# --- Solution picker -------------------------------------------------------------
+solution = rv.solution_by_id(result, state.solution_id)
+baseline_score = rv.condition_score_timeline(result, {"actions": []})[0]
 
-pareto_col, table_col = st.columns([3, 2])
-with pareto_col:
-    pareto = go.Figure()
-    pareto.add_trace(
-        go.Scatter(
-            x=solutions_df["Total cost"],
-            y=solutions_df["Condition score"],
-            mode="markers",
-            marker={"size": 10, "color": "#257de0", "line": {"width": 2, "color": "#ffffff"}},
-            customdata=solutions_df[["id", "Peak repairs / window", "Repairs"]],
-            hovertemplate=(
-                "Solution #%{customdata[0]}<br>Cost %{x:g}<br>Condition %{y:.3f}"
-                "<br>Peak repairs/window %{customdata[1]}<br>Repairs %{customdata[2]}<extra></extra>"
-            ),
-            showlegend=False,
+with st.container(border=True):
+    pareto_col, kpi_col = st.columns([5, 4], gap="large")
+    with pareto_col:
+        st.markdown("### Pareto front")
+        st.markdown('<div class="biox-muted">Click a point to choose a solution. Lower is better on both axes.</div>', unsafe_allow_html=True)
+        objectives = pd.DataFrame(
+            [{"id": item["id"], **item["objectives"], "repairs": len(item["actions"])} for item in result["solutions"]]
         )
-    )
-    selected = solutions_df.loc[solutions_df["id"] == solution_id]
-    pareto.add_trace(
-        go.Scatter(
-            x=selected["Total cost"],
-            y=selected["Condition score"],
-            mode="markers+text",
-            marker={"size": 18, "color": "rgba(0,0,0,0)", "line": {"width": 2, "color": STATION_COLOR}},
-            text=[f"#{solution_id}"],
-            textposition="top right",
-            textfont={"color": STATION_COLOR},
-            hoverinfo="skip",
-            showlegend=False,
+        pareto = go.Figure(
+            go.Scatter(
+                x=objectives["total_cost"],
+                y=objectives["network_condition_score"],
+                mode="markers",
+                marker={"size": 12, "color": PRIMARY, "line": {"width": 2, "color": "#ffffff"}},
+                customdata=objectives[["id", "peak_repairs_per_window", "repairs"]].values.tolist(),
+                hovertemplate=(
+                    "<b>Solution #%{customdata[0]}</b><br>Cost %{x:g}<br>Condition %{y:.3f}"
+                    "<br>Peak repairs / window %{customdata[1]}<br>Repairs %{customdata[2]}<extra></extra>"
+                ),
+                selected={"marker": {"opacity": 1}},
+                unselected={"marker": {"opacity": 1}},
+            )
         )
-    )
-    pareto.update_layout(
-        height=320,
-        margin={"l": 10, "r": 10, "t": 10, "b": 10},
-        xaxis_title="Total cost (lower is better)",
-        yaxis_title="Network condition score (lower is better)",
-        plot_bgcolor="#ffffff",
-    )
-    pareto.update_xaxes(gridcolor="#e7e7e7", zeroline=False)
-    pareto.update_yaxes(gridcolor="#e7e7e7", zeroline=False)
-    st.plotly_chart(pareto, width="stretch")
-with table_col:
-    st.dataframe(solutions_df, hide_index=True, width="stretch", height=320)
-
-metric_cols = st.columns(4)
-metric_cols[0].metric("Total cost", f"{solution['objectives']['total_cost']:g}")
-metric_cols[1].metric("Final condition score", f"{solution['objectives']['network_condition_score']:.3f}")
-metric_cols[2].metric("Peak repairs / window", solution["objectives"]["peak_repairs_per_window"])
-metric_cols[3].metric("Repairs", len(solution["actions"]))
-
-# --- Window stepper --------------------------------------------------------
-st.subheader("2 · Step through the time windows")
-
-if "window" not in st.session_state:
-    st.session_state.window = 0
-
-
-def _shift_window(delta: int) -> None:
-    st.session_state.window = min(window_count - 1, max(0, st.session_state.window + delta))
-
-
-def _jump_to_next_change(direction: int) -> None:
-    boundaries = sorted(
-        {action["start_window"] for action in solution["actions"]}
-        | {action["start_window"] + action["duration_windows"] for action in solution["actions"]}
-    )
-    boundaries = [b for b in boundaries if b < window_count]
-    current = st.session_state.window
-    candidates = [b for b in boundaries if (b > current if direction > 0 else b < current)]
-    if candidates:
-        st.session_state.window = candidates[0] if direction > 0 else candidates[-1]
+        chosen = objectives[objectives["id"] == solution["id"]]
+        pareto.add_trace(
+            go.Scatter(
+                x=chosen["total_cost"],
+                y=chosen["network_condition_score"],
+                mode="markers+text",
+                marker={"size": 22, "color": "rgba(0,0,0,0)", "line": {"width": 2.5, "color": INK}},
+                text=[f"#{solution['id']}"],
+                textposition="top right",
+                hoverinfo="skip",
+            )
+        )
+        pareto.update_layout(height=250, showlegend=False, xaxis_title="Total cost", yaxis_title="Condition score")
+        st.plotly_chart(
+            pareto, key="pareto_chart", on_select=on_pareto_select, selection_mode="points",
+            theme=None, width="stretch", config={"displayModeBar": False},
+        )
+    with kpi_col:
+        st.selectbox(
+            "Solution",
+            solution_ids,
+            key="solution_id",
+            format_func=lambda sid: f"#{sid} · cost {rv.solution_by_id(result, sid)['objectives']['total_cost']:g}"
+            f" · condition {rv.solution_by_id(result, sid)['objectives']['network_condition_score']:.3f}",
+        )
+        top = st.columns(2)
+        bottom = st.columns(2)
+        top[0].metric("Total cost", f"{solution['objectives']['total_cost']:g}", border=True)
+        top[1].metric(
+            "Final condition score",
+            f"{solution['objectives']['network_condition_score']:.3f}",
+            delta=f"{solution['objectives']['network_condition_score'] - baseline_score:+.3f} vs today",
+            delta_color="inverse",
+            border=True,
+        )
+        bottom[0].metric("Peak repairs / window", solution["objectives"]["peak_repairs_per_window"], border=True)
+        bottom[1].metric("Repairs", len(solution["actions"]), border=True)
 
 
-step_cols = st.columns([1, 1, 1, 1, 8])
-step_cols[0].button("⏮", on_click=_jump_to_next_change, args=(-1,), help="Previous window where something starts or ends")
-step_cols[1].button("◀", on_click=_shift_window, args=(-1,), help="Previous window")
-step_cols[2].button("▶", on_click=_shift_window, args=(1,), help="Next window")
-step_cols[3].button("⏭", on_click=_jump_to_next_change, args=(1,), help="Next window where something starts or ends")
-with step_cols[4]:
-    st.slider("Window", 0, window_count - 1, key="window", label_visibility="collapsed")
-
-window = st.session_state.window
-states = rv.asset_states_at(result, solution, window)
-load = rv.repairs_per_window(result, solution)
-closed_now = sum(state["closed"] for state in states.values())
-st.markdown(f"**{rv.window_label(result, window)}** — {closed_now} connection(s) closed")
-
-
+# --- Window-dependent views (fragment, so playing only reruns this part) --------------
 def _asset_geometry(asset: dict) -> list[list[float]]:
     if asset.get("geometry"):
         return asset["geometry"]
-    return [
-        [stations[asset["station_a"]]["lon"], stations[asset["station_a"]]["lat"]],
-        [stations[asset["station_b"]]["lon"], stations[asset["station_b"]]["lat"]],
-    ]
+    a, b = stations[asset["station_a"]], stations[asset["station_b"]]
+    return [[a["lon"], a["lat"]], [b["lon"], b["lat"]]]
 
 
-def _build_map(states: dict[str, dict]) -> go.Figure:
+def _midpoint(geometry: list[list[float]]) -> list[float]:
+    if len(geometry) > 2:
+        return geometry[len(geometry) // 2]
+    return [(geometry[0][0] + geometry[-1][0]) / 2, (geometry[0][1] + geometry[-1][1]) / 2]
+
+
+def build_map(states: dict[str, dict]) -> go.Figure:
     figure = go.Figure()
-    categories = [(condition, f"{condition}", CONDITION_COLORS[condition], 4) for condition in rv.CONDITIONS]
-    categories.append(("closed", CLOSED_LABEL, CLOSED_COLOR, 7))
 
-    for key, label, color, width in categories:
+    if state.focus_asset:
+        geometry = _asset_geometry(assets_by_id[state.focus_asset])
+        figure.add_trace(
+            go.Scattermap(
+                lon=[point[0] for point in geometry], lat=[point[1] for point in geometry],
+                mode="lines", line={"color": FOCUS_HALO, "width": 16}, hoverinfo="skip", showlegend=False,
+            )
+        )
+
+    categories = [(condition, CONDITION_COLORS[condition], 4) for condition in rv.CONDITIONS]
+    categories.append(("closed", CLOSED_COLOR, 7))
+    for key, color, width in categories:
         lons, lats = [], []
         for asset in assets:
-            state = states[asset["asset_id"]]
-            category = "closed" if state["closed"] else state["condition"]
-            if category != key:
+            asset_state = states[asset["asset_id"]]
+            if ("closed" if asset_state["closed"] else asset_state["condition"]) != key:
                 continue
             for lon, lat in _asset_geometry(asset):
                 lons.append(lon)
                 lats.append(lat)
             lons.append(None)
             lats.append(None)
-        # Keep every category in the legend even when empty, so it does not jump between windows.
         figure.add_trace(
-            go.Scattermap(
-                lon=lons or [None],
-                lat=lats or [None],
-                mode="lines",
-                line={"color": color, "width": width},
-                name=label,
-                hoverinfo="skip",
-                legendgroup=key,
-            )
+            go.Scattermap(lon=lons or [None], lat=lats or [None], mode="lines",
+                          line={"color": color, "width": width}, hoverinfo="skip", showlegend=False)
         )
 
-    # Midpoint markers carry the per-connection hover.
-    mid_lon, mid_lat, mid_color, mid_text = [], [], [], []
+    mid_lon, mid_lat, colors, texts, custom = [], [], [], [], []
     for asset in assets:
-        geometry = _asset_geometry(asset)
-        middle = geometry[len(geometry) // 2] if len(geometry) > 2 else [
-            (geometry[0][0] + geometry[-1][0]) / 2,
-            (geometry[0][1] + geometry[-1][1]) / 2,
-        ]
-        state = states[asset["asset_id"]]
-        mid_lon.append(middle[0])
-        mid_lat.append(middle[1])
-        mid_color.append(CLOSED_COLOR if state["closed"] else CONDITION_COLORS[state["condition"]])
-        mid_text.append(
-            f"<b>{rv.connection_label(result, asset)}</b><br>{asset['asset_id']} · {asset['distance_m'] / 1000:.1f} km"
-            f"<br>{'CLOSED – under repair' if state['closed'] else 'open'}"
-            f"<br>Condition now: {state['condition']} (start: {asset['condition']})<br>Repair: {state['status']}"
+        asset_state = states[asset["asset_id"]]
+        lon, lat = _midpoint(_asset_geometry(asset))
+        mid_lon.append(lon)
+        mid_lat.append(lat)
+        colors.append(CLOSED_COLOR if asset_state["closed"] else CONDITION_COLORS[asset_state["condition"]])
+        custom.append([asset["asset_id"]])
+        texts.append(
+            f"<b>{rv.connection_label(result, asset)}</b><br>{asset['asset_id']} · {asset['distance_m'] / 1000:.1f} km<br>"
+            + ("<b>CLOSED</b> – under repair" if asset_state["closed"] else "Open")
+            + f"<br>Condition {asset_state['condition']} (today {asset['condition']})<br>Repair: {asset_state['status']}"
+            + "<br><i>Click to focus</i>"
         )
     figure.add_trace(
         go.Scattermap(
-            lon=mid_lon,
-            lat=mid_lat,
-            mode="markers",
-            marker={"size": 9, "color": mid_color},
-            hovertext=mid_text,
-            hoverinfo="text",
-            showlegend=False,
+            lon=mid_lon, lat=mid_lat, mode="markers", marker={"size": 13, "color": colors},
+            hovertext=texts, hoverinfo="text", customdata=custom, showlegend=False,
+            selected={"marker": {"opacity": 1}}, unselected={"marker": {"opacity": 1}},
         )
     )
-
     figure.add_trace(
         go.Scattermap(
             lon=[station["lon"] for station in stations.values()],
             lat=[station["lat"] for station in stations.values()],
             mode="markers+text",
-            marker={"size": 8, "color": STATION_COLOR},
+            marker={"size": 7, "color": INK},
             text=[station["name"] for station in stations.values()],
             textposition="top right",
-            textfont={"color": STATION_COLOR, "size": 11},
-            hovertext=[f"{station['name']}<br>{station['station_id']}" for station in stations.values()],
-            hoverinfo="text",
-            name="Station",
+            textfont={"color": INK, "size": 11},
+            hoverinfo="skip",
+            showlegend=False,
+            selected={"marker": {"opacity": 1}}, unselected={"marker": {"opacity": 1}},
         )
     )
-
-    all_lons = [station["lon"] for station in stations.values()]
-    all_lats = [station["lat"] for station in stations.values()]
+    lons = [station["lon"] for station in stations.values()]
+    lats = [station["lat"] for station in stations.values()]
     figure.update_layout(
         map={
             "style": MAP_STYLES[map_style_label],
-            "center": {"lon": sum(all_lons) / len(all_lons), "lat": sum(all_lats) / len(all_lats)},
-            "zoom": 10.8,
+            "center": {"lon": (min(lons) + max(lons)) / 2, "lat": (min(lats) + max(lats)) / 2},
+            "zoom": 10.6,
         },
-        height=560,
+        height=520,
         margin={"l": 0, "r": 0, "t": 0, "b": 0},
-        legend={"title": {"text": "Connection state"}, "bgcolor": "rgba(255,255,255,0.85)", "x": 0.01, "y": 0.99},
-        # Keep zoom/pan when stepping between windows.
         uirevision="network-map",
     )
     return figure
 
 
-st.plotly_chart(_build_map(states), width="stretch", key="network-map")
+def map_legend_html() -> str:
+    items = [f'<span><span class="biox-swatch" style="background:{CONDITION_COLORS[c]}"></span>{c}</span>' for c in rv.CONDITIONS]
+    items.append(f'<span><span class="biox-swatch" style="background:{CLOSED_COLOR};height:7px"></span>⛔ {CLOSED_LABEL}</span>')
+    items.append('<span>Condition: ZK1 best → ZK5 worst · click a connection to focus it</span>')
+    return f'<div class="biox-legend">{"".join(items)}</div>'
 
-# --- Gantt + load ----------------------------------------------------------
-st.subheader("3 · Repair schedule")
-rows = rv.action_rows(result, solution, window)
 
-if not rows:
-    st.write("This solution schedules no repairs.")
-else:
-    rows_df = pd.DataFrame(rows)
-    current_start = rv.window_start(result, window)
-    current_end = rv.window_end(result, window)
-
-    gantt = px.timeline(
-        rows_df,
-        x_start="start",
-        x_end="end",
-        y="connection",
-        color="repair",
-        color_discrete_map=REPAIR_COLORS,
-        hover_data={"asset_id": True, "shifts": True, "condition_before": True, "condition_after": True, "cost": True},
-    )
-    # Gantt (top) and repair load (bottom) share one time axis so they line up.
-    gantt_rows = len(rows_df)
-    gantt_height = max(160, 30 * gantt_rows + 40)
-    load_height = 120
-    schedule_fig = make_subplots(
-        rows=2,
-        cols=1,
-        shared_xaxes=True,
-        vertical_spacing=0.08,
-        row_heights=[gantt_height, load_height],
-        subplot_titles=("", "Repairs in progress per window (disruption)"),
-    )
-    for trace in gantt.data:
-        schedule_fig.add_trace(trace, row=1, col=1)
-    schedule_fig.add_trace(
-        go.Bar(
-            x=[rv.window_start(result, w) + timedelta(hours=rv.WINDOW_HOURS / 2) for w in range(window_count)],
-            y=load,
-            width=rv.WINDOW_HOURS * 3600 * 1000 * 0.85,
-            marker={"color": "#257de0"},
-            customdata=[rv.window_label(result, w) for w in range(window_count)],
-            hovertemplate="%{customdata}<br>%{y} repair(s)<extra></extra>",
-            showlegend=False,
-        ),
-        row=2,
-        col=1,
-    )
-    schedule_fig.update_traces(marker_line_color="#ffffff", marker_line_width=2, row=1, col=1)
-    for row in (1, 2):
-        schedule_fig.add_vrect(
-            x0=current_start, x1=current_end, fillcolor=CURRENT_WINDOW_FILL, line_width=0, layer="below", row=row, col=1
+def build_condition_chart(timeline: list[float], window: int) -> go.Figure:
+    windows = list(range(len(timeline)))
+    labels = [rv.window_label(result, w) if w < window_count else "After the last window" for w in windows]
+    figure = go.Figure(
+        go.Scatter(
+            x=windows, y=timeline, mode="lines+markers", line={"color": PRIMARY, "width": 2, "shape": "hv"},
+            marker={"size": 10, "color": "rgba(0,0,0,0)"}, customdata=[[min(w, window_count - 1), label] for w, label in zip(windows, labels)],
+            hovertemplate="%{customdata[1]}<br>Condition score %{y:.3f}<extra></extra>",
+            selected={"marker": {"opacity": 1}}, unselected={"marker": {"opacity": 1}},
         )
-    schedule_fig.update_xaxes(
-        type="date",
-        range=[rv.window_start(result, 0), rv.window_end(result, window_count - 1)],
-        gridcolor="#e7e7e7",
     )
-    schedule_fig.update_yaxes(autorange="reversed", title=None, row=1, col=1)
-    schedule_fig.update_yaxes(dtick=1, gridcolor="#e7e7e7", rangemode="tozero", row=2, col=1)
-    schedule_fig.update_annotations(font={"size": 13, "color": SECONDARY_INK}, xanchor="left", x=0)
-    schedule_fig.update_layout(
-        height=gantt_height + load_height + 110,
-        margin={"l": 10, "r": 10, "t": 40, "b": 10},
-        legend={"title": None, "orientation": "h", "y": 1.0, "yanchor": "bottom", "x": 0},
-        plot_bgcolor="#ffffff",
-        barmode="overlay",
+    figure.add_vrect(x0=window - 0.5, x1=window + 0.5, fillcolor=NOW_FILL, line_width=0, layer="below")
+    figure.add_trace(
+        go.Scatter(x=[window], y=[timeline[window]], mode="markers", marker={"size": 13, "color": INK, "line": {"width": 2, "color": "#fff"}},
+                   hoverinfo="skip")
     )
-    st.plotly_chart(schedule_fig, width="stretch")
+    figure.update_layout(height=170, showlegend=False, xaxis_title="Window", yaxis_title="Score")
+    figure.update_xaxes(range=[-0.8, len(timeline) - 0.2])
+    return figure
 
-    table_df = rows_df.rename(
-        columns={
-            "connection": "Connection",
-            "asset_id": "Asset",
-            "repair": "Repair",
-            "shifts": "Shifts",
-            "start": "Start",
-            "end": "End",
-            "condition_before": "Before",
-            "condition_after": "After",
-            "cost": "Cost",
-            "status": "Status at window",
-        }
-    )[["Status at window", "Connection", "Asset", "Repair", "Shifts", "Start", "End", "Before", "After", "Cost"]]
 
-    def _highlight(row: pd.Series) -> list[str]:
-        style = "background-color: rgba(220, 60, 61, 0.12)" if row["Status at window"] == rv.STATUS_IN_PROGRESS else ""
-        return [style] * len(row)
-
-    st.dataframe(
-        table_df.style.apply(_highlight, axis=1),
-        hide_index=True,
-        width="stretch",
-        column_config={
-            "Start": st.column_config.DatetimeColumn(format="ddd DD MMM HH:mm"),
-            "End": st.column_config.DatetimeColumn(format="ddd DD MMM HH:mm"),
-            "Cost": st.column_config.NumberColumn(format="%.1f"),
-        },
+def build_timeline(rows: pd.DataFrame, load: list[int], window: int) -> go.Figure:
+    gantt_height = max(140, 30 * len(rows) + 30)
+    load_height = 110
+    figure = make_subplots(
+        rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.1,
+        row_heights=[gantt_height, load_height],
+        subplot_titles=("Repairs (click a bar to jump to it)", "Repairs in progress per window (click a bar to jump)"),
     )
+    for repair, color in REPAIR_COLORS.items():
+        subset = rows[rows["repair"] == repair]
+        figure.add_trace(
+            go.Bar(
+                orientation="h",
+                y=subset["connection"],
+                base=[value.isoformat() for value in subset["start"]],
+                x=[(e - s).total_seconds() * 1000 for s, e in zip(subset["start"], subset["end"])],
+                name=repair,
+                marker={"color": color, "line": {"color": "#ffffff", "width": 1}},
+                customdata=[["action", w, a, s] for w, a, s in zip(subset["start_window"], subset["asset_id"], subset["shifts"])],
+                hovertemplate="<b>%{y}</b><br>%{customdata[2]} · %{customdata[3]}<br>Starts window %{customdata[1]}<extra>" + repair + "</extra>",
+                selected={"marker": {"opacity": 1}}, unselected={"marker": {"opacity": 1}},
+            ),
+            row=1, col=1,
+        )
+    centers = [rv.window_start(result, w) + timedelta(hours=rv.WINDOW_HOURS / 2) for w in range(window_count)]
+    bar_width = rv.WINDOW_HOURS * 3600 * 1000 * 0.85
+    figure.add_trace(
+        go.Bar(
+            x=centers, y=load, width=bar_width,
+            marker={"color": [INK if w == window else PRIMARY for w in range(window_count)]},
+            hoverinfo="skip", showlegend=False,
+            selected={"marker": {"opacity": 1}}, unselected={"marker": {"opacity": 1}},
+        ),
+        row=2, col=1,
+    )
+    # Transparent full-height bars on top: every window is clickable, also those without repairs.
+    figure.add_trace(
+        go.Bar(
+            x=centers, y=[max(max(load), 1)] * window_count, width=bar_width,
+            marker={"color": "rgba(0,0,0,0)"},
+            customdata=[["window", w, None, rv.window_label(result, w), load[w]] for w in range(window_count)],
+            hovertemplate="%{customdata[3]}<br>%{customdata[4]} repair(s)<extra></extra>",
+            showlegend=False,
+            selected={"marker": {"opacity": 1}}, unselected={"marker": {"opacity": 1}},
+        ),
+        row=2, col=1,
+    )
+    now_start, now_end = rv.window_start(result, window), rv.window_end(result, window)
+    for row in (1, 2):
+        figure.add_vrect(x0=now_start, x1=now_end, fillcolor=NOW_FILL, line_width=0, layer="below", row=row, col=1)
+    order = list(rows["connection"])
+    if state.focus_asset in set(rows["asset_id"]):
+        index = list(rows["asset_id"]).index(state.focus_asset)
+        figure.add_hrect(y0=index - 0.5, y1=index + 0.5, fillcolor=FOCUS_FILL, line_width=0, layer="below", row=1, col=1)
+    figure.update_xaxes(type="date", range=[rv.window_start(result, 0), rv.window_end(result, window_count - 1)])
+    figure.update_yaxes(categoryorder="array", categoryarray=order, autorange="reversed", row=1, col=1)
+    figure.update_yaxes(dtick=1, rangemode="tozero", row=2, col=1)
+    figure.update_annotations(font={"size": 12, "color": INK_SECONDARY}, xanchor="left", x=0)
+    figure.update_layout(
+        height=gantt_height + load_height + 110, barmode="overlay",
+        legend={"orientation": "h", "y": 1.0, "yanchor": "bottom", "x": 1, "xanchor": "right"},
+        margin={"l": 8, "r": 8, "t": 50, "b": 8},
+    )
+    return figure
+
+
+def render_window_views() -> None:
+    # A running timer is only switched off by a full rerun.
+    if state.get("_timer_on") and not state.playing:
+        st.rerun(scope="app")
+    if state.playing:
+        if state.window >= window_count - 1:
+            state.playing = False
+            st.rerun(scope="app")
+        elif state.get("_advance_on_tick"):
+            state.window += 1
+    state._advance_on_tick = True
+
+    solution = rv.solution_by_id(result, state.solution_id)
+    window = state.window
+    states = rv.asset_states_at(result, solution, window)
+    timeline = rv.condition_score_timeline(result, solution)
+    closed = [asset_id for asset_id, item in states.items() if item["closed"]]
+
+    # Stepper
+    with st.container(border=True):
+        controls = st.columns([1.3, 0.7, 0.7, 0.7, 0.7, 9], vertical_alignment="center")
+        play_label = "⏸ Pause" if state.playing else "▶ Play"
+        if controls[0].button(play_label, type="primary", width="stretch"):
+            if not state.playing and state.window >= window_count - 1:
+                state.window = 0
+            state.playing = not state.playing
+            state._advance_on_tick = False
+            st.rerun(scope="app")
+        controls[1].button("⏮", on_click=jump_to_change, args=(-1,), help="Previous change (a repair starts or ends)", width="stretch")
+        controls[2].button("◀", on_click=shift_window, args=(-1,), help="Previous window", width="stretch")
+        controls[3].button("▶", on_click=shift_window, args=(1,), help="Next window", width="stretch")
+        controls[4].button("⏭", on_click=jump_to_change, args=(1,), help="Next change (a repair starts or ends)", width="stretch")
+        controls[5].slider("Window", 0, window_count - 1, key="window", on_change=stop_playing, label_visibility="collapsed")
+        st.markdown(
+            f'<span class="biox-window">{rv.window_label(result, window)}</span>'
+            f'&nbsp;&nbsp;<span class="biox-chip"><span class="biox-dot" style="background:{CLOSED_COLOR}"></span>{len(closed)} closed</span>'
+            f'<span class="biox-chip">condition score {timeline[window]:.3f}</span>',
+            unsafe_allow_html=True,
+        )
+
+    map_col, side_col = st.columns([3, 2], gap="medium")
+    with map_col:
+        with st.container(border=True):
+            st.plotly_chart(
+                build_map(states), key="network_map", on_select=on_map_select, selection_mode="points",
+                theme=None, width="stretch", config={"displayModeBar": False, "scrollZoom": True},
+            )
+            st.markdown(map_legend_html(), unsafe_allow_html=True)
+
+    with side_col:
+        with st.container(border=True):
+            st.markdown("### This window")
+            if closed:
+                st.markdown(
+                    "".join(
+                        f'<span class="biox-chip"><span class="biox-dot" style="background:{CLOSED_COLOR}"></span>'
+                        f"{rv.connection_label(result, assets_by_id[asset_id])}</span>"
+                        for asset_id in closed
+                    ),
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.markdown('<div class="biox-muted">All connections open.</div>', unsafe_allow_html=True)
+            upcoming = [w for w in rv.change_windows(result, solution) if w > window]
+            if upcoming:
+                events = rv.events_at(result, solution, upcoming[0])
+                summary = "; ".join(f"{event['connection']} {event['event']}" for event in events)
+                st.caption(f"Next change in window {upcoming[0]}: {summary}")
+            else:
+                st.caption("No further changes in the horizon.")
+
+        with st.container(border=True):
+            st.markdown("### Network condition over time")
+            st.plotly_chart(
+                build_condition_chart(timeline, window), key="condition_chart", on_select=on_condition_select,
+                selection_mode="points", theme=None, width="stretch", config={"displayModeBar": False},
+            )
+
+        with st.container(border=True):
+            if state.focus_asset:
+                asset = assets_by_id[state.focus_asset]
+                asset_state = states[state.focus_asset]
+                action = next((item for item in solution["actions"] if item["asset_id"] == state.focus_asset), None)
+                st.markdown(f"### {rv.connection_label(result, asset)}")
+                status = "⛔ Closed – under repair" if asset_state["closed"] else "Open"
+                lines = [
+                    f"{asset['asset_id']} · {asset['distance_m'] / 1000:.1f} km · {status}",
+                    f"Condition now **{asset_state['condition']}** (today {asset['condition']})",
+                ]
+                if action:
+                    lines.append(
+                        f"Repair: {rv.target_condition(action['duration_windows'])} in "
+                        f"{action['duration_windows']} window(s), {rv.window_label(result, action['start_window'])}"
+                    )
+                else:
+                    lines.append("Not repaired in this solution.")
+                st.markdown("  \n".join(lines))
+                buttons = st.columns(2)
+                if action:
+                    buttons[0].button("Jump to repair", on_click=_set_window, args=(action["start_window"],), width="stretch")
+                buttons[1].button("Clear focus", on_click=focus, args=(None,), width="stretch")
+            else:
+                st.markdown("### Focus")
+                st.markdown('<div class="biox-muted">Click a connection on the map, a bar in the schedule or a table row.</div>', unsafe_allow_html=True)
+
+    # Schedule
+    rows = rv.action_rows(result, solution, window)
+    with st.container(border=True):
+        st.markdown("### Repair schedule")
+        if not rows:
+            st.markdown('<div class="biox-muted">This solution schedules no repairs.</div>', unsafe_allow_html=True)
+            return
+        rows_df = pd.DataFrame(rows)
+        timeline_tab, table_tab = st.tabs(["Timeline", "Table"])
+        with timeline_tab:
+            st.plotly_chart(
+                build_timeline(rows_df, rv.repairs_per_window(result, solution), window), key="timeline_chart",
+                on_select=on_timeline_select, selection_mode="points", theme=None, width="stretch",
+                config={"displayModeBar": False},
+            )
+        with table_tab:
+            state["_table_index"] = list(zip(rows_df["asset_id"], rows_df["start_window"]))
+            table = rows_df.rename(
+                columns={
+                    "status": "Status", "connection": "Connection", "asset_id": "Asset", "repair": "Repair",
+                    "shifts": "Shifts", "start": "Start", "end": "End", "condition_before": "Before",
+                    "condition_after": "After", "cost": "Cost",
+                }
+            )[["Status", "Connection", "Asset", "Repair", "Shifts", "Start", "End", "Before", "After", "Cost"]]
+
+            def _row_style(row: pd.Series) -> list[str]:
+                if row["Status"] == rv.STATUS_IN_PROGRESS:
+                    return ["background-color: rgba(220, 60, 61, 0.12)"] * len(row)
+                if row["Asset"] == state.focus_asset:
+                    return [f"background-color: {NOW_FILL}"] * len(row)
+                return [""] * len(row)
+
+            st.dataframe(
+                table.style.apply(_row_style, axis=1), key="repair_table", on_select=on_table_select,
+                selection_mode="single-row", hide_index=True, width="stretch",
+                column_config={
+                    "Status": st.column_config.TextColumn(width=100),
+                    "Start": st.column_config.DatetimeColumn(format="ddd DD MMM HH:mm"),
+                    "End": st.column_config.DatetimeColumn(format="ddd DD MMM HH:mm"),
+                    "Cost": st.column_config.NumberColumn(format="%.1f"),
+                },
+            )
+            st.markdown('<div class="biox-muted">Select a row to jump to that repair. Red rows are in progress in the current window.</div>', unsafe_allow_html=True)
+
+
+state._timer_on = state.playing
+state._advance_on_tick = False
+st.fragment(run_every=PLAY_INTERVAL_SECONDS if state.playing else None)(render_window_views)()
 
 st.caption("Map data © OpenStreetMap contributors · © CARTO")

@@ -4,8 +4,9 @@ plotly>=5.24        # 5.24+ has go.Scattermap (MapLibre, OSM tiles, no token)
 pandas>=2.2
 matplotlib>=3.8
 networkx>=3.2
-# Planned optimizer (NSGA-II)
-# pymoo>=0.6
+# Optimizer (NSGA-II, src/first_attempt.py)
+deap>=1.4
+pymoo>=0.6
 
 # Dev
 pytest>=8

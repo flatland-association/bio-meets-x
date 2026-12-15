@@ -25,7 +25,10 @@ from plotly.subplots import make_subplots
 
 from src import result_view as rv
 
-SAMPLE_RESULT = Path(__file__).resolve().parent / "sample_data" / "sample_result.json"
+ROOT = Path(__file__).resolve().parent
+SAMPLE_RESULT = ROOT / "sample_data" / "sample_result.json"
+# Optimizer runs: every result.json below this folder is offered in the sidebar.
+RESULTS_DIR = ROOT / "output_data"
 PLAY_INTERVAL_SECONDS = 1.0
 
 # --- Visual system -----------------------------------------------------------
@@ -39,8 +42,8 @@ CONDITION_COLORS = {"ZK1": "#84b9f3", "ZK2": "#519ced", "ZK3": "#2370cd", "ZK4":
 # Status "critical": reserved for closures, always paired with a label.
 CLOSED_COLOR = "#dc3c3d"
 CLOSED_LABEL = "Closed (under repair)"
-# Categorical slots 1 and 2.
-REPAIR_COLORS = {"Full (2 windows → ZK1)": "#257de0", "Light (1 window → ZK2)": "#f47230"}
+# Categorical slots 1-4 in fixed order, by how many condition steps a repair gains.
+STEP_COLORS = ("#257de0", "#f47230", "#00b894", "#f2a600")
 NOW_FILL = "rgba(37, 125, 224, 0.13)"
 FOCUS_FILL = "rgba(25, 25, 25, 0.06)"
 FOCUS_HALO = "rgba(25, 25, 25, 0.28)"
@@ -94,20 +97,29 @@ h3 {{ font-size: 1.1rem !important; }}
 
 # --- Data --------------------------------------------------------------------
 @st.cache_data
-def _load(raw: bytes | None, path: str) -> dict:
+def _load(raw: bytes | None, path: str, modified: float) -> dict:
+    # ``modified`` only keys the cache, so a re-converted file is picked up.
     if raw is not None:
         return rv.load_result(io.StringIO(raw.decode("utf-8")))
     return rv.load_result(path)
 
 
+def _result_files() -> dict[str, Path]:
+    files = {str(path.relative_to(ROOT)): path for path in sorted(RESULTS_DIR.glob("**/result.json"))}
+    files[f"{SAMPLE_RESULT.relative_to(ROOT)} (synthetic sample)"] = SAMPLE_RESULT
+    return files
+
+
 with st.sidebar:
-    st.header("Result file")
-    upload = st.file_uploader("Load a result JSON", type="json")
-    st.caption("Without an upload the sample in `sample_data/sample_result.json` is shown.")
+    st.header("Result")
+    result_files = _result_files()
+    chosen_file = st.selectbox("Result file", list(result_files), help=f"Every result.json below {RESULTS_DIR.name}/")
+    upload = st.file_uploader("…or upload a result JSON", type="json")
     map_style_label = st.selectbox("Map background", list(MAP_STYLES))
 
 try:
-    result = _load(upload.getvalue() if upload else None, str(SAMPLE_RESULT))
+    result_path = result_files[chosen_file]
+    result = _load(upload.getvalue() if upload else None, str(result_path), result_path.stat().st_mtime)
 except (OSError, ValueError, KeyError) as error:
     st.error(f"Could not load result file: {error}")
     st.stop()
@@ -214,6 +226,9 @@ if meta.get("note"):
 
 # --- Solution picker -------------------------------------------------------------
 solution = rv.solution_by_id(result, state.solution_id)
+objective_keys = list(result["solutions"][0]["objectives"])
+x_key = "total_cost" if "total_cost" in objective_keys else objective_keys[0]
+y_key = "network_condition_score" if "network_condition_score" in objective_keys else objective_keys[min(1, len(objective_keys) - 1)]
 baseline_score = rv.condition_score_timeline(result, {"actions": []})[0]
 
 with st.container(border=True):
@@ -222,19 +237,24 @@ with st.container(border=True):
         st.markdown("### Pareto front")
         st.markdown('<div class="biox-muted">Click a point to choose a solution. Lower is better on both axes.</div>', unsafe_allow_html=True)
         objectives = pd.DataFrame(
-            [{"id": item["id"], **item["objectives"], "repairs": len(item["actions"])} for item in result["solutions"]]
+            [
+                {"id": item["id"], **item["objectives"], "repairs": len(item["actions"]),
+                 "equivalent": item.get("equivalent_schedules", 1)}
+                for item in result["solutions"]
+            ]
         )
+        hover_lines = [f"{rv.objective_label(result, key)} %{{customdata[{3 + index}]:.4g}}" for index, key in enumerate(objective_keys)]
+        hover_lines.append("Repairs %{customdata[1]}")
+        if (objectives["equivalent"] > 1).any():
+            hover_lines.append("Equivalent schedules %{customdata[2]}")
         pareto = go.Figure(
             go.Scatter(
-                x=objectives["total_cost"],
-                y=objectives["network_condition_score"],
+                x=objectives[x_key],
+                y=objectives[y_key],
                 mode="markers",
                 marker={"size": 12, "color": PRIMARY, "line": {"width": 2, "color": "#ffffff"}},
-                customdata=objectives[["id", "peak_repairs_per_window", "repairs"]].values.tolist(),
-                hovertemplate=(
-                    "<b>Solution #%{customdata[0]}</b><br>Cost %{x:g}<br>Condition %{y:.3f}"
-                    "<br>Peak repairs / window %{customdata[1]}<br>Repairs %{customdata[2]}<extra></extra>"
-                ),
+                customdata=objectives[["id", "repairs", "equivalent", *objective_keys]].values.tolist(),
+                hovertemplate="<b>Solution #%{customdata[0]}</b><br>" + "<br>".join(hover_lines) + "<extra></extra>",
                 selected={"marker": {"opacity": 1}},
                 unselected={"marker": {"opacity": 1}},
             )
@@ -242,8 +262,8 @@ with st.container(border=True):
         chosen = objectives[objectives["id"] == solution["id"]]
         pareto.add_trace(
             go.Scatter(
-                x=chosen["total_cost"],
-                y=chosen["network_condition_score"],
+                x=chosen[x_key],
+                y=chosen[y_key],
                 mode="markers+text",
                 marker={"size": 22, "color": "rgba(0,0,0,0)", "line": {"width": 2.5, "color": INK}},
                 text=[f"#{solution['id']}"],
@@ -251,7 +271,10 @@ with st.container(border=True):
                 hoverinfo="skip",
             )
         )
-        pareto.update_layout(height=250, showlegend=False, xaxis_title="Total cost", yaxis_title="Condition score")
+        pareto.update_layout(
+            height=250, showlegend=False,
+            xaxis_title=rv.objective_label(result, x_key), yaxis_title=rv.objective_label(result, y_key),
+        )
         st.plotly_chart(
             pareto, key="pareto_chart", on_select=on_pareto_select, selection_mode="points",
             theme=None, width="stretch", config={"displayModeBar": False},
@@ -261,21 +284,19 @@ with st.container(border=True):
             "Solution",
             solution_ids,
             key="solution_id",
-            format_func=lambda sid: f"#{sid} · cost {rv.solution_by_id(result, sid)['objectives']['total_cost']:g}"
-            f" · condition {rv.solution_by_id(result, sid)['objectives']['network_condition_score']:.3f}",
+            format_func=lambda sid: f"#{sid} · " + " · ".join(
+                f"{rv.objective_label(result, key).lower()} {rv.solution_by_id(result, sid)['objectives'][key]:.4g}"
+                for key in (x_key, y_key)
+            ),
         )
-        top = st.columns(2)
-        bottom = st.columns(2)
-        top[0].metric("Total cost", f"{solution['objectives']['total_cost']:g}", border=True)
-        top[1].metric(
-            "Final condition score",
-            f"{solution['objectives']['network_condition_score']:.3f}",
-            delta=f"{solution['objectives']['network_condition_score'] - baseline_score:+.3f} vs today",
-            delta_color="inverse",
-            border=True,
-        )
-        bottom[0].metric("Peak repairs / window", solution["objectives"]["peak_repairs_per_window"], border=True)
-        bottom[1].metric("Repairs", len(solution["actions"]), border=True)
+        tiles = [(rv.objective_label(result, key), solution["objectives"][key], key) for key in objective_keys]
+        tiles.append(("Repairs", len(solution["actions"]), None))
+        for start_index in range(0, len(tiles), 2):
+            for column, (label, value, key) in zip(st.columns(2), tiles[start_index:start_index + 2]):
+                delta = None
+                if key == "network_condition_score":
+                    delta = f"{value - baseline_score:+.3f} vs today"
+                column.metric(label, f"{value:.4g}", delta=delta, delta_color="inverse", border=True)
 
 
 # --- Window-dependent views (fragment, so playing only reruns this part) --------------
@@ -408,7 +429,9 @@ def build_timeline(rows: pd.DataFrame, load: list[int], window: int) -> go.Figur
         row_heights=[gantt_height, load_height],
         subplot_titles=("Repairs (click a bar to jump to it)", "Repairs in progress per window (click a bar to jump)"),
     )
-    for repair, color in REPAIR_COLORS.items():
+    repair_kinds = sorted(set(rows["repair"]), key=lambda label: int(label.split()[0]))
+    for repair in repair_kinds:
+        color = STEP_COLORS[min(int(repair.split()[0]), len(STEP_COLORS)) - 1]
         subset = rows[rows["repair"] == repair]
         figure.add_trace(
             go.Bar(
@@ -418,8 +441,15 @@ def build_timeline(rows: pd.DataFrame, load: list[int], window: int) -> go.Figur
                 x=[(e - s).total_seconds() * 1000 for s, e in zip(subset["start"], subset["end"])],
                 name=repair,
                 marker={"color": color, "line": {"color": "#ffffff", "width": 1}},
-                customdata=[["action", w, a, s] for w, a, s in zip(subset["start_window"], subset["asset_id"], subset["shifts"])],
-                hovertemplate="<b>%{y}</b><br>%{customdata[2]} · %{customdata[3]}<br>Starts window %{customdata[1]}<extra>" + repair + "</extra>",
+                customdata=[
+                    ["action", w, a, s, b, f]
+                    for w, a, s, b, f in zip(subset["start_window"], subset["asset_id"], subset["shifts"],
+                                             subset["condition_before"], subset["condition_after"])
+                ],
+                hovertemplate=(
+                    "<b>%{y}</b><br>%{customdata[2]} · %{customdata[3]}<br>%{customdata[4]} → %{customdata[5]}"
+                    "<br>Starts window %{customdata[1]}<extra>" + repair + "</extra>"
+                ),
                 selected={"marker": {"opacity": 1}}, unselected={"marker": {"opacity": 1}},
             ),
             row=1, col=1,
@@ -450,9 +480,9 @@ def build_timeline(rows: pd.DataFrame, load: list[int], window: int) -> go.Figur
     now_start, now_end = rv.window_start(result, window), rv.window_end(result, window)
     for row in (1, 2):
         figure.add_vrect(x0=now_start, x1=now_end, fillcolor=NOW_FILL, line_width=0, layer="below", row=row, col=1)
-    order = list(rows["connection"])
+    order = list(dict.fromkeys(rows["connection"]))
     if state.focus_asset in set(rows["asset_id"]):
-        index = list(rows["asset_id"]).index(state.focus_asset)
+        index = order.index(rv.connection_label(result, assets_by_id[state.focus_asset]))
         figure.add_hrect(y0=index - 0.5, y1=index + 0.5, fillcolor=FOCUS_FILL, line_width=0, layer="below", row=1, col=1)
     figure.update_xaxes(type="date", range=[rv.window_start(result, 0), rv.window_end(result, window_count - 1)])
     figure.update_yaxes(categoryorder="array", categoryarray=order, autorange="reversed", row=1, col=1)
@@ -548,24 +578,26 @@ def render_window_views() -> None:
             if state.focus_asset:
                 asset = assets_by_id[state.focus_asset]
                 asset_state = states[state.focus_asset]
-                action = next((item for item in solution["actions"] if item["asset_id"] == state.focus_asset), None)
+                focus_rows = [row for row in rv.action_rows(result, solution, window) if row["asset_id"] == state.focus_asset]
                 st.markdown(f"### {rv.connection_label(result, asset)}")
                 status = "⛔ Closed – under repair" if asset_state["closed"] else "Open"
                 lines = [
                     f"{asset['asset_id']} · {asset['distance_m'] / 1000:.1f} km · {status}",
                     f"Condition now **{asset_state['condition']}** (today {asset['condition']})",
                 ]
-                if action:
+                for row in focus_rows:
                     lines.append(
-                        f"Repair: {rv.target_condition(action['duration_windows'])} in "
-                        f"{action['duration_windows']} window(s), {rv.window_label(result, action['start_window'])}"
+                        f"Repair {row['condition_before']} → {row['condition_after']} ({row['status']}): "
+                        f"{rv.window_label(result, row['start_window'])}"
+                        + (f" + {row['duration_windows'] - 1} more window(s)" if row["duration_windows"] > 1 else "")
                     )
-                else:
+                if not focus_rows:
                     lines.append("Not repaired in this solution.")
                 st.markdown("  \n".join(lines))
                 buttons = st.columns(2)
-                if action:
-                    buttons[0].button("Jump to repair", on_click=_set_window, args=(action["start_window"],), width="stretch")
+                upcoming_rows = [row for row in focus_rows if row["status"] != rv.STATUS_DONE] or focus_rows
+                if upcoming_rows:
+                    buttons[0].button("Jump to repair", on_click=_set_window, args=(upcoming_rows[0]["start_window"],), width="stretch")
                 buttons[1].button("Clear focus", on_click=focus, args=(None,), width="stretch")
             else:
                 st.markdown("### Focus")

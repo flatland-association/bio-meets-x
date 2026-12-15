@@ -29,8 +29,8 @@ def _result(actions=None, days=2):
                 "id": 0,
                 "objectives": {"total_cost": 0, "network_condition_score": 0, "peak_repairs_per_window": 0},
                 "actions": actions if actions is not None else [
-                    {"asset_id": "ab", "start_window": 1, "duration_windows": 2},
-                    {"asset_id": "bc", "start_window": 2, "duration_windows": 1},
+                    {"asset_id": "ab", "start_window": 1, "duration_windows": 2, "condition_after": "ZK1"},
+                    {"asset_id": "bc", "start_window": 2, "duration_windows": 1, "condition_after": "ZK2"},
                 ],
             }
         ],
@@ -101,8 +101,11 @@ def test_action_rows_cost_crosses_midnight():
         (lambda d: d.update(schema_version=99), "schema_version"),
         (lambda d: d["network"]["assets"][0].update(condition="ZK9"), "invalid condition"),
         (lambda d: d["network"]["assets"][0].update(station_b="zz"), "unknown station"),
-        (lambda d: d["solutions"][0]["actions"].append({"asset_id": "nope", "start_window": 0, "duration_windows": 1}), "unknown asset"),
+        (lambda d: d["solutions"][0]["actions"].append({"asset_id": "nope", "start_window": 0, "duration_windows": 1, "condition_after": "ZK2"}), "unknown asset"),
         (lambda d: d["solutions"][0]["actions"][0].update(start_window=3), "outside the horizon"),
+        (lambda d: d["solutions"][0]["actions"][0].pop("condition_after"), "condition_after"),
+        (lambda d: d["solutions"][0]["actions"][0].update(duration_windows=0), "positive integer"),
+        (lambda d: d["solutions"][0]["actions"].append({"asset_id": "ab", "start_window": 2, "duration_windows": 1, "condition_after": "ZK1"}), "overlapping"),
     ],
 )
 def test_load_result_rejects_invalid_documents(mutate, message):
@@ -146,3 +149,29 @@ def test_change_windows_and_events():
         {"asset_id": "bc", "connection": "B – C", "event": "reopens"},
     ]
     assert [event["event"] for event in rv.events_at(result, solution, 1)] == ["closes"]
+
+
+def test_several_actions_on_one_connection_step_the_condition_down():
+    result = _load(_result(actions=[
+        {"asset_id": "ab", "start_window": 0, "duration_windows": 1, "condition_after": "ZK3"},
+        {"asset_id": "ab", "start_window": 2, "duration_windows": 1, "condition_after": "ZK2"},
+    ]))
+    solution = result["solutions"][0]
+    states = [rv.asset_states_at(result, solution, w)["ab"] for w in range(4)]
+    assert [state["condition"] for state in states] == ["ZK4", "ZK3", "ZK3", "ZK2"]
+    assert [state["closed"] for state in states] == [True, False, True, False]
+    assert [state["status"] for state in states] == [
+        rv.STATUS_IN_PROGRESS, "between repairs", rv.STATUS_IN_PROGRESS, rv.STATUS_DONE,
+    ]
+    rows = rv.action_rows(result, solution)
+    assert [(row["condition_before"], row["condition_after"], row["repair"]) for row in rows] == [
+        ("ZK4", "ZK3", "1 condition step"),
+        ("ZK3", "ZK2", "1 condition step"),
+    ]
+
+
+def test_objective_label_falls_back_to_the_key():
+    result = _result()
+    assert rv.objective_label(result, "peak_repairs_per_window") == "Peak repairs per window"
+    result["meta"] = {"objective_labels": {"peak_repairs_per_window": "Peak"}}
+    assert rv.objective_label(result, "peak_repairs_per_window") == "Peak"

@@ -172,6 +172,8 @@ def build_sample_result(seed: int = 42, start_date: date = date(2027, 2, 1)) -> 
                         "asset_id": action.asset_id,
                         "start_window": action.start_window,
                         "duration_windows": action.duration_windows,
+                        # Pilot rule from src.scheduling: 1 window -> ZK2, 2 adjacent windows -> ZK1.
+                        "condition_after": "ZK1" if action.duration_windows == 2 else "ZK2",
                     }
                     for action in sorted(schedule.actions, key=lambda item: (item.start_window, item.asset_id))
                 ],
@@ -191,10 +193,10 @@ def build_sample_result(seed: int = 42, start_date: date = date(2027, 2, 1)) -> 
                 "Sample data: approximate station coordinates, hand-picked connections, "
                 "synthetic conditions (skewed worse than the pilot default), random-search Pareto front standing in for NSGA-II."
             ),
-            "objectives": {
-                "total_cost": "minimize",
-                "network_condition_score": "minimize (1.5 = all ZK1, 5.0 = all ZK5)",
-                "peak_repairs_per_window": "minimize",
+            "objective_labels": {
+                "total_cost": "Total cost",
+                "network_condition_score": "Condition score",
+                "peak_repairs_per_window": "Peak repairs / window",
             },
         },
         "network": {

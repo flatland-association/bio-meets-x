@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "meta": {
     "source": "sample",
     "seed": 42,
@@ -11,10 +11,10 @@
       "ZK5": 0.15
     },
     "note": "Sample data: approximate station coordinates, hand-picked connections, synthetic conditions (skewed worse than the pilot default), random-search Pareto front standing in for NSGA-II.",
-    "objectives": {
-      "total_cost": "minimize",
-      "network_condition_score": "minimize (1.5 = all ZK1, 5.0 = all ZK5)",
-      "peak_repairs_per_window": "minimize"
+    "objective_labels": {
+      "total_cost": "Total cost",
+      "network_condition_score": "Condition score",
+      "peak_repairs_per_window": "Peak repairs / window"
     }
   },
   "network": {
@@ -383,12 +383,14 @@
         {
           "asset_id": "rail-segment-1",
           "start_window": 48,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-6",
           "start_window": 50,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         }
       ],
       "final_conditions": {
@@ -419,12 +421,14 @@
         {
           "asset_id": "rail-segment-1",
           "start_window": 9,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-7",
           "start_window": 12,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         }
       ],
       "final_conditions": {
@@ -455,22 +459,26 @@
         {
           "asset_id": "rail-segment-1",
           "start_window": 4,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-12",
           "start_window": 12,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-5",
           "start_window": 27,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-6",
           "start_window": 48,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         }
       ],
       "final_conditions": {
@@ -501,17 +509,20 @@
         {
           "asset_id": "rail-segment-7",
           "start_window": 49,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-1",
           "start_window": 50,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-6",
           "start_window": 50,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         }
       ],
       "final_conditions": {
@@ -542,17 +553,20 @@
         {
           "asset_id": "rail-segment-1",
           "start_window": 29,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-5",
           "start_window": 51,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-7",
           "start_window": 55,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         }
       ],
       "final_conditions": {
@@ -583,27 +597,32 @@
         {
           "asset_id": "rail-segment-6",
           "start_window": 11,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-7",
           "start_window": 14,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-3",
           "start_window": 17,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-1",
           "start_window": 26,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-5",
           "start_window": 56,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         }
       ],
       "final_conditions": {
@@ -634,32 +653,38 @@
         {
           "asset_id": "rail-segment-1",
           "start_window": 5,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-7",
           "start_window": 38,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-5",
           "start_window": 41,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-12",
           "start_window": 52,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-9",
           "start_window": 54,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-6",
           "start_window": 56,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         }
       ],
       "final_conditions": {
@@ -690,32 +715,38 @@
         {
           "asset_id": "rail-segment-5",
           "start_window": 5,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-7",
           "start_window": 21,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-1",
           "start_window": 40,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-12",
           "start_window": 44,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-9",
           "start_window": 55,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-6",
           "start_window": 57,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         }
       ],
       "final_conditions": {
@@ -746,37 +777,44 @@
         {
           "asset_id": "rail-segment-7",
           "start_window": 6,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-3",
           "start_window": 11,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-6",
           "start_window": 11,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-1",
           "start_window": 18,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-9",
           "start_window": 18,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-5",
           "start_window": 43,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-12",
           "start_window": 50,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         }
       ],
       "final_conditions": {
@@ -807,37 +845,44 @@
         {
           "asset_id": "rail-segment-5",
           "start_window": 1,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-6",
           "start_window": 6,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-12",
           "start_window": 22,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-3",
           "start_window": 42,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-7",
           "start_window": 51,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-1",
           "start_window": 52,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-9",
           "start_window": 54,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         }
       ],
       "final_conditions": {
@@ -868,42 +913,50 @@
         {
           "asset_id": "rail-segment-7",
           "start_window": 10,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-5",
           "start_window": 18,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         },
         {
           "asset_id": "rail-segment-14",
           "start_window": 20,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-6",
           "start_window": 26,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-12",
           "start_window": 35,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-9",
           "start_window": 42,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-1",
           "start_window": 47,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-3",
           "start_window": 56,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         }
       ],
       "final_conditions": {
@@ -934,42 +987,50 @@
         {
           "asset_id": "rail-segment-12",
           "start_window": 15,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-1",
           "start_window": 33,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-7",
           "start_window": 35,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-4",
           "start_window": 42,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-5",
           "start_window": 43,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-6",
           "start_window": 49,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-9",
           "start_window": 52,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-11",
           "start_window": 54,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         }
       ],
       "final_conditions": {
@@ -1000,47 +1061,56 @@
         {
           "asset_id": "rail-segment-12",
           "start_window": 4,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-3",
           "start_window": 12,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-1",
           "start_window": 19,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-4",
           "start_window": 24,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-14",
           "start_window": 31,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-5",
           "start_window": 35,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-6",
           "start_window": 49,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-9",
           "start_window": 53,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-7",
           "start_window": 59,
-          "duration_windows": 1
+          "duration_windows": 1,
+          "condition_after": "ZK2"
         }
       ],
       "final_conditions": {
@@ -1071,52 +1141,62 @@
         {
           "asset_id": "rail-segment-9",
           "start_window": 4,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-14",
           "start_window": 12,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-12",
           "start_window": 16,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-4",
           "start_window": 19,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-7",
           "start_window": 19,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-1",
           "start_window": 27,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-3",
           "start_window": 29,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-6",
           "start_window": 35,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-5",
           "start_window": 37,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         },
         {
           "asset_id": "rail-segment-11",
           "start_window": 40,
-          "duration_windows": 2
+          "duration_windows": 2,
+          "condition_after": "ZK1"
         }
       ],
       "final_conditions": {

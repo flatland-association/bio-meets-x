@@ -32,7 +32,19 @@ Most elements are clickable and drive each other:
 ▶ Play steps through the windows automatically; ⏮ / ⏭ jump to the previous / next window
 in which a repair starts or a connection reopens. The theme lives in `.streamlit/config.toml`.
 
+### Optimizer results
+
+Every `result.json` below `output_data/` shows up in the app's sidebar. To turn an NSGA-II run
+(`src/first_attempt.py`) into one:
+
+```bash
+python -m src.nsga2_import          # reads output_data/nsga2/, writes output_data/nsga2/result.json
+```
+
+The converter recomputes the initial conditions from the run's seed and checks every solution
+against the stored fitness, so it fails rather than showing a mismatched picture.
+
 Without an upload the app shows the sample. Another result file can be loaded from the sidebar.
-The file format is described and validated in `src/result_view.py`; `sample_data/sample_result.json`
+The file format (schema v2) is described and validated in `src/result_view.py`; `sample_data/sample_result.json`
 is a complete example. The sample is synthetic (approximate coordinates, random-search
 solutions standing in for NSGA-II).

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from src.first_attempt import (
+from src.algorithm_stuff import (
     AlgorithmConfiguration,
     AssetCondition,
     NSGA2Algorithm,

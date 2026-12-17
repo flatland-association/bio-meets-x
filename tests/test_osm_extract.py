@@ -3,7 +3,7 @@ from unittest.mock import Mock, call
 
 import pytest
 
-from osm_extract import BoundingBox, extract_osm_bbox, extract_osm_cases
+from src.osm_extract import BoundingBox, extract_osm_bbox, extract_osm_cases
 
 
 def test_bounding_box_uses_west_south_east_north_order():

@@ -1,0 +1,1220 @@
+{
+  "schema_version": 2,
+  "meta": {
+    "source": "sample",
+    "seed": 42,
+    "condition_probabilities": {
+      "ZK1": 0.1,
+      "ZK2": 0.2,
+      "ZK3": 0.25,
+      "ZK4": 0.3,
+      "ZK5": 0.15
+    },
+    "note": "Sample data: approximate station coordinates, hand-picked connections, synthetic conditions (skewed worse than the pilot default), random-search Pareto front standing in for NSGA-II.",
+    "objective_labels": {
+      "total_cost": "Total cost",
+      "network_condition_score": "Condition score",
+      "peak_repairs_per_window": "Peak repairs / window"
+    }
+  },
+  "network": {
+    "name": "Brugg–Baden sample",
+    "stations": [
+      {
+        "station_id": "name:brugg ag",
+        "name": "Brugg AG",
+        "lon": 8.2085,
+        "lat": 47.4808
+      },
+      {
+        "station_id": "name:turgi",
+        "name": "Turgi",
+        "lon": 8.2533,
+        "lat": 47.4917
+      },
+      {
+        "station_id": "name:siggenthal-würenlingen",
+        "name": "Siggenthal-Würenlingen",
+        "lon": 8.241,
+        "lat": 47.518
+      },
+      {
+        "station_id": "name:baden",
+        "name": "Baden",
+        "lon": 8.3076,
+        "lat": 47.4763
+      },
+      {
+        "station_id": "name:wettingen",
+        "name": "Wettingen",
+        "lon": 8.3236,
+        "lat": 47.4598
+      },
+      {
+        "station_id": "name:würenlos",
+        "name": "Würenlos",
+        "lon": 8.3627,
+        "lat": 47.4425
+      },
+      {
+        "station_id": "name:neuenhof",
+        "name": "Neuenhof",
+        "lon": 8.327,
+        "lat": 47.45
+      },
+      {
+        "station_id": "name:killwangen-spreitenbach",
+        "name": "Killwangen-Spreitenbach",
+        "lon": 8.3509,
+        "lat": 47.4335
+      },
+      {
+        "station_id": "name:mellingen heitersberg",
+        "name": "Mellingen Heitersberg",
+        "lon": 8.2884,
+        "lat": 47.4166
+      },
+      {
+        "station_id": "name:othmarsingen",
+        "name": "Othmarsingen",
+        "lon": 8.2183,
+        "lat": 47.4044
+      },
+      {
+        "station_id": "name:lupfig",
+        "name": "Lupfig",
+        "lon": 8.2048,
+        "lat": 47.4434
+      },
+      {
+        "station_id": "name:schinznach-bad",
+        "name": "Schinznach-Bad",
+        "lon": 8.169,
+        "lat": 47.452
+      },
+      {
+        "station_id": "name:wildegg",
+        "name": "Wildegg",
+        "lon": 8.164,
+        "lat": 47.416
+      }
+    ],
+    "assets": [
+      {
+        "asset_id": "rail-segment-1",
+        "station_a": "name:brugg ag",
+        "station_b": "name:turgi",
+        "distance_m": 4114.6,
+        "condition": "ZK4",
+        "geometry": [
+          [
+            8.2085,
+            47.4808
+          ],
+          [
+            8.2533,
+            47.4917
+          ]
+        ]
+      },
+      {
+        "asset_id": "rail-segment-2",
+        "station_a": "name:turgi",
+        "station_b": "name:baden",
+        "distance_m": 5088.9,
+        "condition": "ZK1",
+        "geometry": [
+          [
+            8.2533,
+            47.4917
+          ],
+          [
+            8.3076,
+            47.4763
+          ]
+        ]
+      },
+      {
+        "asset_id": "rail-segment-3",
+        "station_a": "name:turgi",
+        "station_b": "name:siggenthal-würenlingen",
+        "distance_m": 3526.9,
+        "condition": "ZK2",
+        "geometry": [
+          [
+            8.2533,
+            47.4917
+          ],
+          [
+            8.241,
+            47.518
+          ]
+        ]
+      },
+      {
+        "asset_id": "rail-segment-4",
+        "station_a": "name:baden",
+        "station_b": "name:wettingen",
+        "distance_m": 2522.8,
+        "condition": "ZK2",
+        "geometry": [
+          [
+            8.3076,
+            47.4763
+          ],
+          [
+            8.3236,
+            47.4598
+          ]
+        ]
+      },
+      {
+        "asset_id": "rail-segment-5",
+        "station_a": "name:wettingen",
+        "station_b": "name:würenlos",
+        "distance_m": 4040.4,
+        "condition": "ZK4",
+        "geometry": [
+          [
+            8.3236,
+            47.4598
+          ],
+          [
+            8.3627,
+            47.4425
+          ]
+        ]
+      },
+      {
+        "asset_id": "rail-segment-6",
+        "station_a": "name:wettingen",
+        "station_b": "name:neuenhof",
+        "distance_m": 1287.2,
+        "condition": "ZK4",
+        "geometry": [
+          [
+            8.3236,
+            47.4598
+          ],
+          [
+            8.327,
+            47.45
+          ]
+        ]
+      },
+      {
+        "asset_id": "rail-segment-7",
+        "station_a": "name:neuenhof",
+        "station_b": "name:killwangen-spreitenbach",
+        "distance_m": 2953.7,
+        "condition": "ZK5",
+        "geometry": [
+          [
+            8.327,
+            47.45
+          ],
+          [
+            8.3509,
+            47.4335
+          ]
+        ]
+      },
+      {
+        "asset_id": "rail-segment-8",
+        "station_a": "name:killwangen-spreitenbach",
+        "station_b": "name:mellingen heitersberg",
+        "distance_m": 5823.0,
+        "condition": "ZK1",
+        "geometry": [
+          [
+            8.3509,
+            47.4335
+          ],
+          [
+            8.2884,
+            47.4166
+          ]
+        ]
+      },
+      {
+        "asset_id": "rail-segment-9",
+        "station_a": "name:mellingen heitersberg",
+        "station_b": "name:othmarsingen",
+        "distance_m": 6263.7,
+        "condition": "ZK3",
+        "geometry": [
+          [
+            8.2884,
+            47.4166
+          ],
+          [
+            8.2183,
+            47.4044
+          ]
+        ]
+      },
+      {
+        "asset_id": "rail-segment-10",
+        "station_a": "name:othmarsingen",
+        "station_b": "name:lupfig",
+        "distance_m": 5122.0,
+        "condition": "ZK1",
+        "geometry": [
+          [
+            8.2183,
+            47.4044
+          ],
+          [
+            8.2048,
+            47.4434
+          ]
+        ]
+      },
+      {
+        "asset_id": "rail-segment-11",
+        "station_a": "name:lupfig",
+        "station_b": "name:brugg ag",
+        "distance_m": 4793.2,
+        "condition": "ZK2",
+        "geometry": [
+          [
+            8.2048,
+            47.4434
+          ],
+          [
+            8.2085,
+            47.4808
+          ]
+        ]
+      },
+      {
+        "asset_id": "rail-segment-12",
+        "station_a": "name:brugg ag",
+        "station_b": "name:schinznach-bad",
+        "distance_m": 5022.2,
+        "condition": "ZK3",
+        "geometry": [
+          [
+            8.2085,
+            47.4808
+          ],
+          [
+            8.169,
+            47.452
+          ]
+        ]
+      },
+      {
+        "asset_id": "rail-segment-13",
+        "station_a": "name:schinznach-bad",
+        "station_b": "name:wildegg",
+        "distance_m": 4623.7,
+        "condition": "ZK1",
+        "geometry": [
+          [
+            8.169,
+            47.452
+          ],
+          [
+            8.164,
+            47.416
+          ]
+        ]
+      },
+      {
+        "asset_id": "rail-segment-14",
+        "station_a": "name:wildegg",
+        "station_b": "name:othmarsingen",
+        "distance_m": 4927.6,
+        "condition": "ZK2",
+        "geometry": [
+          [
+            8.164,
+            47.416
+          ],
+          [
+            8.2183,
+            47.4044
+          ]
+        ]
+      }
+    ]
+  },
+  "horizon": {
+    "start_date": "2027-02-01",
+    "days": 30,
+    "day_cost": 1.0,
+    "night_cost": 1.5
+  },
+  "solutions": [
+    {
+      "id": 0,
+      "objectives": {
+        "total_cost": 0.0,
+        "network_condition_score": 2.9643,
+        "peak_repairs_per_window": 0
+      },
+      "actions": [],
+      "final_conditions": {
+        "rail-segment-1": "ZK4",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK2",
+        "rail-segment-12": "ZK3",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK2",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK2",
+        "rail-segment-4": "ZK2",
+        "rail-segment-5": "ZK4",
+        "rail-segment-6": "ZK4",
+        "rail-segment-7": "ZK5",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK3"
+      }
+    },
+    {
+      "id": 1,
+      "objectives": {
+        "total_cost": 2.0,
+        "network_condition_score": 2.6786,
+        "peak_repairs_per_window": 1
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 48,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-6",
+          "start_window": 50,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK2",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK2",
+        "rail-segment-12": "ZK3",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK2",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK2",
+        "rail-segment-4": "ZK2",
+        "rail-segment-5": "ZK4",
+        "rail-segment-6": "ZK2",
+        "rail-segment-7": "ZK5",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK3"
+      }
+    },
+    {
+      "id": 2,
+      "objectives": {
+        "total_cost": 2.5,
+        "network_condition_score": 2.6429,
+        "peak_repairs_per_window": 1
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 9,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-7",
+          "start_window": 12,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK2",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK2",
+        "rail-segment-12": "ZK3",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK2",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK2",
+        "rail-segment-4": "ZK2",
+        "rail-segment-5": "ZK4",
+        "rail-segment-6": "ZK4",
+        "rail-segment-7": "ZK2",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK3"
+      }
+    },
+    {
+      "id": 3,
+      "objectives": {
+        "total_cost": 4.5,
+        "network_condition_score": 2.4643,
+        "peak_repairs_per_window": 1
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 4,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-12",
+          "start_window": 12,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-5",
+          "start_window": 27,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-6",
+          "start_window": 48,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK2",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK2",
+        "rail-segment-12": "ZK2",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK2",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK2",
+        "rail-segment-4": "ZK2",
+        "rail-segment-5": "ZK2",
+        "rail-segment-6": "ZK2",
+        "rail-segment-7": "ZK5",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK3"
+      }
+    },
+    {
+      "id": 4,
+      "objectives": {
+        "total_cost": 6.0,
+        "network_condition_score": 2.3571,
+        "peak_repairs_per_window": 3
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-7",
+          "start_window": 49,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 50,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-6",
+          "start_window": 50,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK1",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK2",
+        "rail-segment-12": "ZK3",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK2",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK2",
+        "rail-segment-4": "ZK2",
+        "rail-segment-5": "ZK4",
+        "rail-segment-6": "ZK2",
+        "rail-segment-7": "ZK1",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK3"
+      }
+    },
+    {
+      "id": 5,
+      "objectives": {
+        "total_cost": 6.5,
+        "network_condition_score": 2.3571,
+        "peak_repairs_per_window": 1
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 29,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-5",
+          "start_window": 51,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-7",
+          "start_window": 55,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK1",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK2",
+        "rail-segment-12": "ZK3",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK2",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK2",
+        "rail-segment-4": "ZK2",
+        "rail-segment-5": "ZK2",
+        "rail-segment-6": "ZK4",
+        "rail-segment-7": "ZK1",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK3"
+      }
+    },
+    {
+      "id": 6,
+      "objectives": {
+        "total_cost": 7.0,
+        "network_condition_score": 2.2857,
+        "peak_repairs_per_window": 1
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-6",
+          "start_window": 11,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-7",
+          "start_window": 14,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-3",
+          "start_window": 17,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 26,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-5",
+          "start_window": 56,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK2",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK2",
+        "rail-segment-12": "ZK3",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK2",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK1",
+        "rail-segment-4": "ZK2",
+        "rail-segment-5": "ZK2",
+        "rail-segment-6": "ZK2",
+        "rail-segment-7": "ZK2",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK3"
+      }
+    },
+    {
+      "id": 7,
+      "objectives": {
+        "total_cost": 9.0,
+        "network_condition_score": 2.0714,
+        "peak_repairs_per_window": 1
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 5,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-7",
+          "start_window": 38,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-5",
+          "start_window": 41,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-12",
+          "start_window": 52,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-9",
+          "start_window": 54,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-6",
+          "start_window": 56,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK1",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK2",
+        "rail-segment-12": "ZK2",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK2",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK2",
+        "rail-segment-4": "ZK2",
+        "rail-segment-5": "ZK1",
+        "rail-segment-6": "ZK2",
+        "rail-segment-7": "ZK2",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK2"
+      }
+    },
+    {
+      "id": 8,
+      "objectives": {
+        "total_cost": 13.0,
+        "network_condition_score": 1.9286,
+        "peak_repairs_per_window": 1
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-5",
+          "start_window": 5,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-7",
+          "start_window": 21,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 40,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-12",
+          "start_window": 44,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-9",
+          "start_window": 55,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-6",
+          "start_window": 57,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK1",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK2",
+        "rail-segment-12": "ZK1",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK2",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK2",
+        "rail-segment-4": "ZK2",
+        "rail-segment-5": "ZK1",
+        "rail-segment-6": "ZK2",
+        "rail-segment-7": "ZK1",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK2"
+      }
+    },
+    {
+      "id": 9,
+      "objectives": {
+        "total_cost": 14.5,
+        "network_condition_score": 1.8571,
+        "peak_repairs_per_window": 2
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-7",
+          "start_window": 6,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-3",
+          "start_window": 11,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-6",
+          "start_window": 11,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 18,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-9",
+          "start_window": 18,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-5",
+          "start_window": 43,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-12",
+          "start_window": 50,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK2",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK2",
+        "rail-segment-12": "ZK1",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK2",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK1",
+        "rail-segment-4": "ZK2",
+        "rail-segment-5": "ZK1",
+        "rail-segment-6": "ZK1",
+        "rail-segment-7": "ZK1",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK2"
+      }
+    },
+    {
+      "id": 10,
+      "objectives": {
+        "total_cost": 16.5,
+        "network_condition_score": 1.7857,
+        "peak_repairs_per_window": 2
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-5",
+          "start_window": 1,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-6",
+          "start_window": 6,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-12",
+          "start_window": 22,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-3",
+          "start_window": 42,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-7",
+          "start_window": 51,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 52,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-9",
+          "start_window": 54,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK1",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK2",
+        "rail-segment-12": "ZK1",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK2",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK1",
+        "rail-segment-4": "ZK2",
+        "rail-segment-5": "ZK2",
+        "rail-segment-6": "ZK1",
+        "rail-segment-7": "ZK1",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK1"
+      }
+    },
+    {
+      "id": 11,
+      "objectives": {
+        "total_cost": 17.0,
+        "network_condition_score": 1.7857,
+        "peak_repairs_per_window": 1
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-7",
+          "start_window": 10,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-5",
+          "start_window": 18,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        },
+        {
+          "asset_id": "rail-segment-14",
+          "start_window": 20,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-6",
+          "start_window": 26,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-12",
+          "start_window": 35,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-9",
+          "start_window": 42,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 47,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-3",
+          "start_window": 56,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK1",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK2",
+        "rail-segment-12": "ZK1",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK1",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK1",
+        "rail-segment-4": "ZK2",
+        "rail-segment-5": "ZK2",
+        "rail-segment-6": "ZK1",
+        "rail-segment-7": "ZK2",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK1"
+      }
+    },
+    {
+      "id": 12,
+      "objectives": {
+        "total_cost": 20.0,
+        "network_condition_score": 1.6429,
+        "peak_repairs_per_window": 2
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-12",
+          "start_window": 15,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 33,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-7",
+          "start_window": 35,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-4",
+          "start_window": 42,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-5",
+          "start_window": 43,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-6",
+          "start_window": 49,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-9",
+          "start_window": 52,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-11",
+          "start_window": 54,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK1",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK1",
+        "rail-segment-12": "ZK1",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK2",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK2",
+        "rail-segment-4": "ZK1",
+        "rail-segment-5": "ZK1",
+        "rail-segment-6": "ZK1",
+        "rail-segment-7": "ZK1",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK1"
+      }
+    },
+    {
+      "id": 13,
+      "objectives": {
+        "total_cost": 21.5,
+        "network_condition_score": 1.6429,
+        "peak_repairs_per_window": 1
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-12",
+          "start_window": 4,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-3",
+          "start_window": 12,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 19,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-4",
+          "start_window": 24,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-14",
+          "start_window": 31,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-5",
+          "start_window": 35,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-6",
+          "start_window": 49,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-9",
+          "start_window": 53,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-7",
+          "start_window": 59,
+          "duration_windows": 1,
+          "condition_after": "ZK2"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK1",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK2",
+        "rail-segment-12": "ZK1",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK1",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK1",
+        "rail-segment-4": "ZK1",
+        "rail-segment-5": "ZK1",
+        "rail-segment-6": "ZK1",
+        "rail-segment-7": "ZK2",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK1"
+      }
+    },
+    {
+      "id": 14,
+      "objectives": {
+        "total_cost": 25.0,
+        "network_condition_score": 1.5,
+        "peak_repairs_per_window": 2
+      },
+      "actions": [
+        {
+          "asset_id": "rail-segment-9",
+          "start_window": 4,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-14",
+          "start_window": 12,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-12",
+          "start_window": 16,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-4",
+          "start_window": 19,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-7",
+          "start_window": 19,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-1",
+          "start_window": 27,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-3",
+          "start_window": 29,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-6",
+          "start_window": 35,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-5",
+          "start_window": 37,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        },
+        {
+          "asset_id": "rail-segment-11",
+          "start_window": 40,
+          "duration_windows": 2,
+          "condition_after": "ZK1"
+        }
+      ],
+      "final_conditions": {
+        "rail-segment-1": "ZK1",
+        "rail-segment-10": "ZK1",
+        "rail-segment-11": "ZK1",
+        "rail-segment-12": "ZK1",
+        "rail-segment-13": "ZK1",
+        "rail-segment-14": "ZK1",
+        "rail-segment-2": "ZK1",
+        "rail-segment-3": "ZK1",
+        "rail-segment-4": "ZK1",
+        "rail-segment-5": "ZK1",
+        "rail-segment-6": "ZK1",
+        "rail-segment-7": "ZK1",
+        "rail-segment-8": "ZK1",
+        "rail-segment-9": "ZK1"
+      }
+    }
+  ]
+}

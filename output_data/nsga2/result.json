@@ -25,7 +25,7 @@
     "note": "NSGA-II run (seed 42, population 20, 10 generations), Pareto front of generation 10: 177 schedules with 8 distinct objective values, one schedule shown per objective value. Initial conditions were recomputed from the seed and checked against the stored fitness. Each repair window improves a connection by one condition step. The run has no calendar; windows start on 2027-02-01."
   },
   "network": {
-    "name": "Brugg–Baden (OSM)",
+    "name": "OSM station graph (21 stations, 27 connections)",
     "stations": [
       {
         "station_id": "osm:6597106002",
@@ -350,7 +350,14 @@
     "start_date": "2027-02-01",
     "days": 30,
     "day_cost": 1.0,
-    "night_cost": 1.5
+    "night_cost": 1.5,
+    "condition_scores": {
+      "ZK1": 1.5,
+      "ZK2": 2.5,
+      "ZK3": 3.5,
+      "ZK4": 4.5,
+      "ZK5": 5.0
+    }
   },
   "solutions": [
     {

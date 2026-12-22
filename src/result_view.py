@@ -9,9 +9,10 @@ optimizer does not have to export it.
 Schema v2 is independent of the repair model: every action states its own
 outcome (``condition_after``) and a connection may be repaired by several
 non-overlapping actions. ``solutions[].objectives`` may hold any objectives;
-``meta.objectives`` optionally gives each a label.
+``meta.objectives`` optionally gives each a label. ``horizon.condition_scores``
+optionally maps ZK1-ZK5 to the scores the run used for its condition objective.
 
-Window convention (matches ``src.scheduling`` and ``src.first_attempt``):
+Window convention (matches ``src.algorithm_stuff``):
 window ``2k`` is the day shift of day ``k`` and window ``2k + 1`` the night
 shift that follows.
 """
@@ -21,14 +22,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import IO
 
-from src.scheduling import _CONDITION_SCORES
-
 SCHEMA_VERSION = 2
 CONDITIONS = ("ZK1", "ZK2", "ZK3", "ZK4", "ZK5")
 WINDOW_HOURS = 12
 DAY_SHIFT_START_HOUR = 6
-# Same per-state scores as the optimizer objective, keyed by state name.
-CONDITION_SCORES = {state.name: score for state, score in _CONDITION_SCORES.items()}
+# Default per-state scores of the optimizer objective (``DEFAULT_CONDITION_WEIGHTS`` in
+# ``src.algorithm_stuff``), keyed by state name. A result may override them in
+# ``horizon.condition_scores``.
+CONDITION_SCORES = {"ZK1": 1.5, "ZK2": 2.5, "ZK3": 3.5, "ZK4": 4.5, "ZK5": 5.0}
 
 STATUS_PLANNED = "planned"
 STATUS_IN_PROGRESS = "in progress"
@@ -233,13 +234,19 @@ def action_rows(result: dict, solution: dict, window: int | None = None) -> list
     return rows
 
 
+def condition_scores_of(result: dict) -> dict[str, float]:
+    """Per-state condition scores of the run, or the optimizer defaults."""
+    return {**CONDITION_SCORES, **result["horizon"].get("condition_scores", {})}
+
+
 def condition_score_timeline(result: dict, solution: dict) -> list[float]:
     """Mean condition score at each window, plus one value after the horizon.
 
     The last value equals the solution's network-condition objective.
     """
+    scores = condition_scores_of(result)
     return [
-        sum(CONDITION_SCORES[state["condition"]] for state in asset_states_at(result, solution, window).values())
+        sum(scores[state["condition"]] for state in asset_states_at(result, solution, window).values())
         / len(result["network"]["assets"])
         for window in range(window_count_of(result) + 1)
     ]

@@ -1,11 +1,13 @@
 import io
 import json
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
-from generate_sample_result import build_sample_result
 from src import result_view as rv
+
+SAMPLE = Path(__file__).resolve().parent.parent / "sample_data" / "sample_result.json"
 
 
 def _result(actions=None, days=2):
@@ -115,10 +117,8 @@ def test_load_result_rejects_invalid_documents(mutate, message):
         _load(document)
 
 
-def test_sample_result_is_valid_and_reproducible():
-    first = build_sample_result(seed=7)
-    assert first == build_sample_result(seed=7)
-    result = _load(first)
+def test_sample_result_is_valid():
+    result = rv.load_result(SAMPLE)
     assert result["solutions"], "sample must contain at least one solution"
     for solution in result["solutions"]:
         peak = max(rv.repairs_per_window(result, solution), default=0)
@@ -126,11 +126,18 @@ def test_sample_result_is_valid_and_reproducible():
 
 
 def test_condition_timeline_ends_at_the_objective():
-    result = _load(build_sample_result(seed=7))
+    result = rv.load_result(SAMPLE)
     for solution in result["solutions"]:
         timeline = rv.condition_score_timeline(result, solution)
         assert len(timeline) == rv.window_count_of(result) + 1
         assert timeline[-1] == pytest.approx(solution["objectives"]["network_condition_score"], abs=1e-4)
+
+
+def test_condition_timeline_uses_the_runs_condition_scores():
+    document = _result()
+    document["horizon"]["condition_scores"] = {"ZK1": 1.0, "ZK2": 2.0, "ZK3": 3.0, "ZK4": 4.0, "ZK5": 5.0}
+    result = _load(document)
+    assert rv.condition_score_timeline(result, result["solutions"][0]) == [3.5, 3.5, 3.5, 1.5, 1.5]
 
 
 def test_condition_timeline_improves_only_after_repairs_finish():

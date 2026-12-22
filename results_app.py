@@ -27,7 +27,7 @@ from src import result_view as rv
 
 ROOT = Path(__file__).resolve().parent
 SAMPLE_RESULT = ROOT / "sample_data" / "sample_result.json"
-# Optimizer runs: every result.json below this folder is offered in the sidebar.
+# Optimizer runs: every result*.json below this folder is offered in the sidebar.
 RESULTS_DIR = ROOT / "output_data"
 PLAY_INTERVAL_SECONDS = 1.0
 
@@ -105,7 +105,7 @@ def _load(raw: bytes | None, path: str, modified: float) -> dict:
 
 
 def _result_files() -> dict[str, Path]:
-    files = {str(path.relative_to(ROOT)): path for path in sorted(RESULTS_DIR.glob("**/result.json"))}
+    files = {str(path.relative_to(ROOT)): path for path in sorted(RESULTS_DIR.glob("**/result*.json"))}
     files[f"{SAMPLE_RESULT.relative_to(ROOT)} (synthetic sample)"] = SAMPLE_RESULT
     return files
 
@@ -113,7 +113,7 @@ def _result_files() -> dict[str, Path]:
 with st.sidebar:
     st.header("Result")
     result_files = _result_files()
-    chosen_file = st.selectbox("Result file", list(result_files), help=f"Every result.json below {RESULTS_DIR.name}/")
+    chosen_file = st.selectbox("Result file", list(result_files), help=f"Every result*.json below {RESULTS_DIR.name}/")
     upload = st.file_uploader("…or upload a result JSON", type="json")
     map_style_label = st.selectbox("Map background", list(MAP_STYLES))
 

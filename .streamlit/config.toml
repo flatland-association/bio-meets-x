@@ -1,0 +1,13 @@
+[theme]
+base = "light"
+# Palette blue; keeps red free for "closed" connections.
+primaryColor = "#257de0"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f6f9"
+textColor = "#191919"
+borderColor = "#e3e6ea"
+baseRadius = "0.6rem"
+showWidgetBorder = true
+
+[browser]
+gatherUsageStats = false

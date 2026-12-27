@@ -2,6 +2,7 @@
 import csv
 import itertools
 import json
+import math
 import random
 import time
 from copy import deepcopy
@@ -19,6 +20,26 @@ if not hasattr(creator, "FitnessMin"):
 
 DEFAULT_CONDITION_WEIGHTS = {1: 1.5, 2: 2.5, 3: 3.5, 4: 4.5, 5: 5.0}
 DEFAULT_TIMESLOTS = 60
+PARETO_SAMPLE_SIZE = 10
+
+
+def select_pareto_members(members, k=None):
+    """Return the k members with the largest crowding distance, with their distances.
+
+    Sorted by descending distance; ties (including the infinite distance of boundary
+    points) are broken by ascending fitness so the selection is deterministic. A front
+    of k members or fewer is returned whole.
+    """
+    k = PARETO_SAMPLE_SIZE if k is None else k
+    evaluated = [member for member in members if member.fitness.values]
+    tools.emo.assignCrowdingDist(evaluated)
+    ranked = sorted(evaluated, key=lambda member: (-member.fitness.crowding_dist, member.fitness.values))
+    selected = ranked[:k]
+    return selected, [member.fitness.crowding_dist for member in selected]
+
+
+def _json_distance(distance):
+    return None if math.isinf(distance) else distance
 
 
 def validate_condition_weights(weights):
@@ -348,7 +369,7 @@ class NSGA2Algorithm:
         return self.history, self.pareto_history
 
     def write_hypervolume_plot(self, destination):
-        import matplotlib.pyplot as plt
+        from matplotlib.figure import Figure
 
         output = Path(destination).expanduser().resolve()
         output.parent.mkdir(parents=True, exist_ok=True)
@@ -356,7 +377,8 @@ class NSGA2Algorithm:
         generations = [snapshot["generation"] for snapshot in self.history]
         values = [snapshot["hypervolume"] for snapshot in self.history]
 
-        figure, axis = plt.subplots(figsize=(10, 5), dpi=150)
+        figure = Figure(figsize=(10, 5), dpi=150)
+        axis = figure.subplots()
         axis.plot(generations, values, marker="o", linewidth=2, color="#168b87")
         axis.set_xlabel("Generation")
         axis.set_ylabel("Hypervolume")
@@ -364,8 +386,23 @@ class NSGA2Algorithm:
         axis.grid(color="#dce4e5", linewidth=0.7, alpha=0.8)
         figure.tight_layout()
         figure.savefig(output, format="png", bbox_inches="tight")
-        plt.close(figure)
         return output
+
+    def _output_pareto_members(self):
+        """Yield (generation, members, distances, front_size, selection) for writing.
+
+        Every generation keeps its top PARETO_SAMPLE_SIZE members by crowding distance;
+        the final generation keeps its whole front.
+        """
+        last = len(self.pareto_history) - 1
+        for generation, front in enumerate(self.pareto_history):
+            front_size = len(front)
+            if generation == last:
+                members, distances = select_pareto_members(front, k=front_size)
+                yield generation, members, distances, front_size, "all"
+            else:
+                members, distances = select_pareto_members(front)
+                yield generation, members, distances, front_size, "top_crowding_distance"
 
     def write_output(self, output_directory, version=None):
         output_directory = Path(output_directory).expanduser().resolve()
@@ -375,20 +412,23 @@ class NSGA2Algorithm:
         history_path = output_directory / f"nsga2_history{suffix}.json"
         pareto_path = output_directory / f"pareto_front{suffix}.csv"
 
-        pareto_document = []
-        for generation, pareto_members in enumerate(self.pareto_history):
-            pareto_document.append(
-                {
-                    "generation": generation,
-                    "members": [
-                        {
-                            "fitness": list(individual.fitness.values) if individual.fitness.values else [],
-                            "matrix": individual.matrix.astype(int).tolist(),
-                        }
-                        for individual in pareto_members
-                    ],
-                }
-            )
+        output_fronts = list(self._output_pareto_members())
+        pareto_document = [
+            {
+                "generation": generation,
+                "front_size": front_size,
+                "selection": selection,
+                "members": [
+                    {
+                        "fitness": list(individual.fitness.values),
+                        "crowding_distance": _json_distance(distance),
+                        "matrix": individual.matrix.astype(int).tolist(),
+                    }
+                    for individual, distance in zip(members, distances, strict=True)
+                ],
+            }
+            for generation, members, distances, front_size, selection in output_fronts
+        ]
 
         history_document = {
             "configuration": {
@@ -402,11 +442,12 @@ class NSGA2Algorithm:
                 "condition_weights": self.conditions[0].weights if self.conditions else validate_condition_weights(None),
                 "hypervolume_reference_point": [float(value) for value in self.reference_point],
                 "runtime_seconds": self.runtime_seconds,
+                "pareto_sample_size": PARETO_SAMPLE_SIZE,
             },
             "history": self.history,
             "pareto_history": pareto_document,
         }
-        history_path.write_text(json.dumps(history_document, indent=2), encoding="utf-8")
+        history_path.write_text(json.dumps(history_document), encoding="utf-8")
 
         hypervolume_path = output_directory / f"hypervolume{suffix}.csv"
         with hypervolume_path.open("w", encoding="utf-8", newline="") as csv_file:
@@ -424,15 +465,14 @@ class NSGA2Algorithm:
             "cost",
             "network_condition",
             "expected_concurrency",
+            "crowding_distance",
             "matrix_json",
         )
         with pareto_path.open("w", encoding="utf-8", newline="") as csv_file:
             writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
             writer.writeheader()
-            for generation, pareto_members in enumerate(self.pareto_history):
-                for member_number, individual in enumerate(pareto_members, start=1):
-                    if not individual.fitness.values:
-                        continue
+            for generation, members, distances, _, _ in output_fronts:
+                for member_number, (individual, distance) in enumerate(zip(members, distances, strict=True), start=1):
                     cost, network_condition, expected_concurrency = individual.fitness.values
                     writer.writerow(
                         {
@@ -441,6 +481,7 @@ class NSGA2Algorithm:
                             "cost": cost,
                             "network_condition": network_condition,
                             "expected_concurrency": expected_concurrency,
+                            "crowding_distance": distance,
                             "matrix_json": json.dumps(individual.matrix.astype(int).tolist()),
                         }
                     )

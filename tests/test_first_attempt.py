@@ -278,3 +278,103 @@ def test_nsga2_writes_generation_history_and_pareto_csv(tmp_path):
         "expected_concurrency",
         "matrix_json",
     }
+
+
+# --- trimmed Pareto output: top crowding distance per generation, full final front ---
+
+
+class _Member:
+    def __init__(self, values):
+        from deap import creator
+
+        self.fitness = creator.FitnessMin()
+        self.fitness.values = values
+
+
+def _front(count):
+    # A trade-off curve: cost rises while condition and concurrency fall.
+    return [_Member((float(i), float(count - i), float((i * 7) % count))) for i in range(count)]
+
+
+def test_select_pareto_members_returns_top_k_by_crowding_distance():
+    from src.algorithm_stuff import select_pareto_members
+
+    members = _front(15)
+    selected, distances = select_pareto_members(members, k=10)
+
+    assert len(selected) == 10 == len(distances)
+    assert distances == sorted(distances, reverse=True)
+    selected_costs = {member.fitness.values[0] for member in selected}
+    assert {0.0, 14.0} <= selected_costs  # boundary points have infinite distance
+
+
+def test_select_pareto_members_is_deterministic():
+    from src.algorithm_stuff import select_pareto_members
+
+    first, _ = select_pareto_members(_front(15), k=10)
+    second, _ = select_pareto_members(_front(15), k=10)
+
+    assert [m.fitness.values for m in first] == [m.fitness.values for m in second]
+
+
+def test_select_pareto_members_returns_small_front_whole():
+    from src.algorithm_stuff import select_pareto_members
+
+    members = _front(4)
+    selected, distances = select_pareto_members(members, k=10)
+
+    assert sorted(m.fitness.values for m in selected) == sorted(m.fitness.values for m in members)
+    assert len(distances) == 4
+
+
+def _run_for_output(monkeypatch, k):
+    from src import algorithm_stuff
+
+    monkeypatch.setattr(algorithm_stuff, "PARETO_SAMPLE_SIZE", k)
+    conditions = random_conditions_for_assets(tuple(f"a{i}" for i in range(12)), seed=3)
+    algorithm = NSGA2Algorithm(conditions, 30, AlgorithmConfiguration(12, 3, 0.6, 0.3, 42))
+    algorithm.run()
+    return algorithm
+
+
+def test_history_keeps_top_k_per_generation_and_full_final_front(tmp_path, monkeypatch):
+    import json
+
+    algorithm = _run_for_output(monkeypatch, k=2)
+    history_path, _ = algorithm.write_output(tmp_path)
+    document = json.loads(history_path.read_text(encoding="utf-8"))
+    pareto = document["pareto_history"]
+
+    assert max(len(front) for front in algorithm.pareto_history) > 2
+    for entry, front in zip(pareto[:-1], algorithm.pareto_history[:-1], strict=True):
+        assert entry["selection"] == "top_crowding_distance"
+        assert entry["front_size"] == len(front)
+        assert len(entry["members"]) == min(2, len(front))
+        assert all("crowding_distance" in member for member in entry["members"])
+    assert pareto[-1]["selection"] == "all"
+    assert len(pareto[-1]["members"]) == pareto[-1]["front_size"] == len(algorithm.pareto_history[-1])
+    assert document["configuration"]["pareto_sample_size"] == 2
+
+
+def test_history_json_is_compact(tmp_path, monkeypatch):
+    algorithm = _run_for_output(monkeypatch, k=2)
+    history_path, _ = algorithm.write_output(tmp_path)
+
+    assert "\n " not in history_path.read_text(encoding="utf-8")
+
+
+def test_pareto_csv_matches_history_selection(tmp_path, monkeypatch):
+    import csv
+    import json
+    from collections import Counter
+
+    algorithm = _run_for_output(monkeypatch, k=2)
+    history_path, pareto_path = algorithm.write_output(tmp_path)
+    document = json.loads(history_path.read_text(encoding="utf-8"))
+    with pareto_path.open("r", encoding="utf-8", newline="") as source:
+        rows = list(csv.DictReader(source))
+
+    csv_counts = Counter(int(row["generation"]) for row in rows)
+    json_counts = {entry["generation"]: len(entry["members"]) for entry in document["pareto_history"]}
+    assert dict(csv_counts) == json_counts
+    assert "crowding_distance" in rows[0]

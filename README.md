@@ -33,13 +33,29 @@ in which a repair starts or a connection reopens. The theme lives in `.streamlit
 
 ### Optimizer results
 
-Every `result*.json` below `output_data/` shows up in the app's sidebar. `src/first_attempt.py`
-writes a run as `nsga2_history_<v>.json` plus the network it used (`stations_<v>.csv`,
-`connections_<v>.csv`), where `<v>` is derived from the bounding box. To turn it into a result file:
+Every `result*.json` below `output_data/` shows up in the app's sidebar.
+
+The optimizer is run through one module per example area; all share `src/example_network.run_example`:
+
+| Module | Area | Population / generations |
+|---|---|---|
+| `src/version1_small.py` | Brugg/Baden bounding box | 20 / 10 |
+| `src/version1_medium.py` | Greater Zurich (8.10, 47.25, 8.80, 47.65) | 100 / 60 |
+| `src/version1_ch.py` | all of Switzerland, no bounding box | 100 / 60 |
 
 ```bash
-python -m src.nsga2_import                  # the only run in output_data/nsga2/ -> result_<v>.json
-python -m src.nsga2_import --version 123    # pick one run if the folder holds several
+python src/version1_small.py                 # --graph-only, --rebuild-graph, --generations, ... see --help
+```
+
+The station graph is built from OSM once and cached as CSV plus a PNG in `src/output_data/graphs/`
+(`<label>_stations.csv`, `<label>_connections.csv`, `<label>_graph.png`). A run writes
+`nsga2_history_<label>.json`, `pareto_front_<label>.csv`, the hypervolume curve and the network it
+used (`stations_<label>.csv`, `connections_<label>.csv`) to `src/output_data/nsga2/`, where `<label>`
+is `v1_small`, `v1_medium` or `v1_ch`. The history keeps, per generation, the 10 Pareto members with the
+largest crowding distance and the whole final front. To turn a run into a result file:
+
+```bash
+python -m src.nsga2_import --run-dir src/output_data/nsga2 --version v1_small   # -> result_v1_small.json
 ```
 
 The converter recomputes the initial conditions from the run's seed and condition weights and

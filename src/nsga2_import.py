@@ -1,9 +1,9 @@
-"""Convert an NSGA-II run of ``src.first_attempt`` into a viewer result file.
+"""Convert an NSGA-II run of ``src/version1_*.py`` into a viewer result file.
 
-Inputs (as written by ``src/first_attempt.py`` into its output folder; ``<v>`` is
-the run's version suffix, derived from the bounding box):
+Inputs (as written by ``example_network.run_example`` into its output folder; ``<v>`` is
+the run's label, e.g. ``v1_small``):
 - ``nsga2_history_<v>.json``: configuration and the Pareto front of every
-  generation; each member has ``fitness`` = (cost, network condition, expected
+  generation (a crowding-distance sample, complete for the last generation); each member has ``fitness`` = (cost, network condition, expected
   concurrency) and a binary ``matrix`` of assets x ``timeslots`` windows.
 - ``stations_<v>.csv`` / ``connections_<v>.csv``: the station graph. Matrix row
   ``i`` is the connection in row ``i`` of the connections file: the optimizer uses
@@ -229,7 +229,7 @@ def find_run(run_dir: Path, version: str | None, network_dir: Path) -> tuple[Pat
 def main(argv=None) -> Path:
     parser = argparse.ArgumentParser(description="Convert an NSGA-II run into a viewer result file")
     parser.add_argument("--run-dir", type=Path, default=REPO_ROOT / "output_data" / "nsga2",
-                        help="output folder of first_attempt; result[_<v>].json is written here")
+                        help="output folder of the version1_* run; result[_<v>].json is written here")
     parser.add_argument("--version", help="run suffix <v> of nsga2_history_<v>.json (default: the only run in --run-dir)")
     parser.add_argument("--network-dir", type=Path, default=REPO_ROOT / "output_data",
                         help="folder with stations.csv and connections.csv, for runs without a suffix")

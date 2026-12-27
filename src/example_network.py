@@ -124,6 +124,9 @@ def run_example(
     algorithm = algorithm_stuff.NSGA2Algorithm(conditions, args.timescale, configuration)
     algorithm.run()
     history_path, pareto_path = algorithm.write_output(args.output, label)
+    # The results viewer needs the network the matrix rows refer to (see src/nsga2_import.py).
+    graph.write_stations_csv(args.output / f"stations_{label}.csv")
+    graph.write_connections_csv(args.output / f"connections_{label}.csv")
 
     print(f"Population: {configuration.N}")
     print(f"Generations: {configuration.generations}")

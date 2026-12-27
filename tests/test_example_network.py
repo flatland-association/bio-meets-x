@@ -1,6 +1,6 @@
 import example_network
 from osm_extract import BoundingBox
-from station_graph import Station, StationConnection, StationGraph
+from station_graph import Station, StationConnection, StationGraph, read_station_graph_csv
 
 
 def stub_graph():
@@ -124,6 +124,43 @@ def test_run_example_runs_nsga2_and_labels_outputs(tmp_path, monkeypatch):
     assert history_path == (tmp_path / "nsga2" / "nsga2_history_v1_test.json").resolve()
     assert pareto_path == (tmp_path / "nsga2" / "pareto_front_v1_test.csv").resolve()
     assert history_path.is_file() and pareto_path.is_file()
+
+
+def run_small_example(tmp_path, monkeypatch):
+    patch_graph_builder(monkeypatch, [])
+    return example_network.run_example(
+        "v1_test",
+        tmp_path / "area.osm.pbf",
+        None,
+        [
+            "--graph-cache", str(tmp_path / "graphs"),
+            "--output", str(tmp_path / "nsga2"),
+            "--population-size", "4",
+            "--generations", "1",
+        ],
+    )
+
+
+def test_run_example_writes_network_next_to_history_for_viewer(tmp_path, monkeypatch):
+    run_small_example(tmp_path, monkeypatch)
+
+    stations_csv = tmp_path / "nsga2" / "stations_v1_test.csv"
+    connections_csv = tmp_path / "nsga2" / "connections_v1_test.csv"
+    assert stations_csv.is_file() and connections_csv.is_file()
+    assert read_station_graph_csv(stations_csv, connections_csv) == stub_graph()
+
+
+def test_run_example_output_is_importable_by_results_viewer(tmp_path, monkeypatch):
+    from src.nsga2_import import build_result_from_nsga2, find_run
+
+    run_small_example(tmp_path, monkeypatch)
+
+    history, stations, connections, suffix = find_run(tmp_path / "nsga2", "v1_test", tmp_path)
+    result = build_result_from_nsga2(history, stations, connections)
+
+    assert suffix == "_v1_test"
+    assert len(result["network"]["assets"]) == len(stub_graph().edges)
+    assert result["solutions"]
 
 
 def test_run_example_pbf_flag_overrides_module_default(tmp_path, monkeypatch):

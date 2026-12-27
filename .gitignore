@@ -3,6 +3,11 @@ __pycache__/
 *.py[codz]
 *$py.class
 
+#Temporary, to avoid clutter during experiments
+*.csv
+*.png
+*.json
+
 # C extensions
 *.so
 

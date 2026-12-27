@@ -10,7 +10,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Callable
 
-from osm_extract import BoundingBox
+try:
+    from osm_extract import BoundingBox
+except ModuleNotFoundError:  # imported as src.station_graph (results viewer, nsga2_import) without src/ on sys.path
+    from src.osm_extract import BoundingBox
 
 
 EARTH_RADIUS_METERS = 6_371_008.8
@@ -40,6 +43,11 @@ class StationConnection:
             raise ValueError("a station connection cannot be a self-edge")
         if not math.isfinite(self.distance_m) or self.distance_m <= 0:
             raise ValueError("connection distance must be finite and positive")
+
+    def repair_cost(self, asset_cond, improvement):
+        if improvement != 1: 
+            raise ValueError("We haven't defined improvement rules yet!")
+        return self.distance_m / 1000
 
 
 @dataclass(frozen=True, slots=True)

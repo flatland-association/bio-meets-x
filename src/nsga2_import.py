@@ -40,6 +40,7 @@ from src.algorithm_stuff import (
     validate_condition_weights,
 )
 from src.result_view import CONDITIONS, SCHEMA_VERSION
+from src.station_graph import read_station_graph_csv
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_START_DATE = "2027-02-01"
@@ -109,7 +110,9 @@ def build_result_from_nsga2(
             "connections.csv is not sorted by station pair, so its rows cannot be matched to the schedule rows"
         )
 
-    asset_conditions = random_conditions_for_assets(range(len(connections)), configuration["seed"], weights)
+    # The optimizer's assets are the graph's connections; each knows its own repair cost.
+    graph = read_station_graph_csv(stations_path, connections_path)
+    asset_conditions = random_conditions_for_assets(graph.edges, configuration["seed"], weights)
     initial = [condition.condition for condition in asset_conditions]
     asset_ids = [connection["asset_id"] for connection in connections]
 
@@ -169,7 +172,8 @@ def build_result_from_nsga2(
                 f"{len(members)} schedules with {len(groups)} distinct objective values"
                 + (", one schedule shown per objective value." if not all_members else ".")
                 + " Initial conditions were recomputed from the seed and checked against the stored fitness. "
-                "Each repair window improves a connection by one condition step. "
+                "Each repair window improves a connection by one condition step and costs the connection's "
+                "repair cost (StationConnection.repair_cost, distance-based) times the day/night window weight. "
                 f"The run has no calendar; windows start on {start_date}."
             ),
         },

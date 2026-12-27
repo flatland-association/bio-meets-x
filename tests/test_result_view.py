@@ -97,9 +97,41 @@ def test_action_rows_cost_crosses_midnight():
     assert ab["status"] == rv.STATUS_IN_PROGRESS
 
 
+def _single_action_cost(start_window, duration_windows, distance_m):
+    document = _result(actions=[
+        {"asset_id": "ab", "start_window": start_window, "duration_windows": duration_windows, "condition_after": "ZK2"},
+    ])
+    document["network"]["assets"][0]["distance_m"] = distance_m
+    result = _load(document)
+    return rv.action_rows(result, result["solutions"][0])[0]["cost"]
+
+
+def test_action_cost_is_the_connections_repair_cost_per_window():
+    # StationConnection.repair_cost: distance in km per condition step, times the day weight.
+    assert _single_action_cost(0, 1, 2500.0) == pytest.approx(2.5)
+
+
+def test_action_cost_applies_the_night_weight_per_window():
+    assert _single_action_cost(0, 2, 2500.0) == pytest.approx(2.5 * (1.0 + 1.5))
+
+
+def test_import_of_station_graph_works_without_src_on_sys_path():
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parent.parent
+    completed = subprocess.run(
+        [sys.executable, "-c", "import src.result_view, src.nsga2_import"],
+        cwd=root, capture_output=True, text=True,
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
 @pytest.mark.parametrize(
     "mutate, message",
     [
+        (lambda d: d["network"]["assets"][0].update(distance_m=0), "distance_m"),
+        (lambda d: d["network"]["assets"][0].pop("distance_m"), "distance_m"),
         (lambda d: d.update(schema_version=99), "schema_version"),
         (lambda d: d["network"]["assets"][0].update(condition="ZK9"), "invalid condition"),
         (lambda d: d["network"]["assets"][0].update(station_b="zz"), "unknown station"),

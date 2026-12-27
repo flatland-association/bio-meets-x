@@ -215,9 +215,9 @@ def test_module_run_settings():
     import version1_medium
     import version1_small
 
-    assert (version1_small.POPULATION_SIZE, version1_small.GENERATIONS) == (20, 10)
-    assert (version1_medium.POPULATION_SIZE, version1_medium.GENERATIONS) == (100, 60)
-    assert (version1_ch.POPULATION_SIZE, version1_ch.GENERATIONS) == (100, 60)
+    assert (version1_small.POPULATION_SIZE, version1_small.GENERATIONS) == (20, 20)
+    assert (version1_medium.POPULATION_SIZE, version1_medium.GENERATIONS) == (100, 70)
+    assert (version1_ch.POPULATION_SIZE, version1_ch.GENERATIONS) == (100, 80)
 
 
 def test_run_example_uses_module_population_default(tmp_path, monkeypatch):

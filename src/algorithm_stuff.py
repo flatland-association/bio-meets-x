@@ -6,6 +6,8 @@ import math
 import random
 import time
 from copy import deepcopy
+from dataclasses import dataclass
+from typing import NamedTuple
 
 
 import numpy as np
@@ -40,6 +42,44 @@ def select_pareto_members(members, k=None):
 
 def _json_distance(distance):
     return None if math.isinf(distance) else distance
+
+
+class ParetoSample(NamedTuple):
+    """One Pareto member as written to the output: fitness, crowding distance, schedule."""
+
+    fitness: tuple
+    crowding_distance: float
+    matrix: np.ndarray
+
+
+@dataclass
+class ParetoSnapshot:
+    """The Pareto archive of one generation, reduced to what the output and metrics need.
+
+    ``points`` holds the fitness of every front member (for the hypervolume);
+    ``members`` only the written sample, so memory does not grow with front size
+    times generations.
+    """
+
+    generation: int
+    front_size: int
+    points: list
+    members: list
+    selection: str
+
+
+def _pareto_snapshot(generation, front, k=None, selection="top_crowding_distance"):
+    members, distances = select_pareto_members(front, k=k)
+    return ParetoSnapshot(
+        generation=generation,
+        front_size=len(front),
+        points=[tuple(member.fitness.values) for member in front if member.fitness.values],
+        members=[
+            ParetoSample(tuple(member.fitness.values), distance, member.matrix.copy())
+            for member, distance in zip(members, distances, strict=True)
+        ],
+        selection=selection,
+    )
 
 
 def validate_condition_weights(weights):
@@ -99,6 +139,9 @@ class AssetCondition:
         if self.condition in range(3, 6):
             return self.condition - 2
         return 0
+
+    def repair_cost(self, improvement: int):
+        return self.asset.repair_cost(self, improvement)
 
     def weight(self):
         return self.weights[self.condition]
@@ -186,7 +229,8 @@ class ScheduleIndividual:
             for row, condition in enumerate(final_conditions):
                 if self.matrix[row, column] == 1:
                     condition.improve_condition(1)
-                    cost += 1.0 if column % 2 == 0 else 1.5
+                    repair_window_weight = 1.0 if column % 2 == 0 else 1.5
+                    cost = cost + condition.repair_cost(1) * repair_window_weight 
 
         expected_concurrency = sum(
             repair_count * frequency
@@ -311,9 +355,8 @@ class NSGA2Algorithm:
         else:
             worst = np.max(np.asarray(self.evaluated_fitness, dtype=float), axis=0)
             self.reference_point = worst + 0.05 * (np.abs(worst) + 1.0)
-        for generation, pareto_members in enumerate(self.pareto_history):
-            points = [individual.fitness.values for individual in pareto_members if individual.fitness.values]
-            self.history[generation]["hypervolume"] = hypervolume(points, self.reference_point)
+        for snapshot in self.pareto_history:
+            self.history[snapshot.generation]["hypervolume"] = hypervolume(snapshot.points, self.reference_point)
 
     def run(self):
         run_started = time.perf_counter()
@@ -324,7 +367,7 @@ class NSGA2Algorithm:
         pareto = tools.ParetoFront()
         pareto.update(self.population)
         self.history = [self._snapshot(0, elapsed_seconds=time.perf_counter() - run_started)]
-        self.pareto_history = [[deepcopy(individual) for individual in pareto]]
+        self.pareto_history = [_pareto_snapshot(0, pareto)]
 
         for generation in range(1, self.configuration.generations + 1):
             generation_started = time.perf_counter()
@@ -361,9 +404,13 @@ class NSGA2Algorithm:
             pareto.update(self.population)
             elapsed = time.perf_counter() - run_started
             generation_elapsed = time.perf_counter() - generation_started
-            self.pareto_history.append([deepcopy(individual) for individual in pareto])
+            self.pareto_history.append(_pareto_snapshot(generation, pareto))
             self.history.append(self._snapshot(generation, elapsed, generation_elapsed))
 
+        # The final front is written whole.
+        self.pareto_history[-1] = _pareto_snapshot(
+            self.pareto_history[-1].generation, pareto, k=len(pareto), selection="all"
+        )
         self.runtime_seconds = time.perf_counter() - run_started
         self._finalize_metrics()
         return self.history, self.pareto_history
@@ -388,22 +435,6 @@ class NSGA2Algorithm:
         figure.savefig(output, format="png", bbox_inches="tight")
         return output
 
-    def _output_pareto_members(self):
-        """Yield (generation, members, distances, front_size, selection) for writing.
-
-        Every generation keeps its top PARETO_SAMPLE_SIZE members by crowding distance;
-        the final generation keeps its whole front.
-        """
-        last = len(self.pareto_history) - 1
-        for generation, front in enumerate(self.pareto_history):
-            front_size = len(front)
-            if generation == last:
-                members, distances = select_pareto_members(front, k=front_size)
-                yield generation, members, distances, front_size, "all"
-            else:
-                members, distances = select_pareto_members(front)
-                yield generation, members, distances, front_size, "top_crowding_distance"
-
     def write_output(self, output_directory, version=None):
         output_directory = Path(output_directory).expanduser().resolve()
         output_directory.mkdir(parents=True, exist_ok=True)
@@ -412,26 +443,7 @@ class NSGA2Algorithm:
         history_path = output_directory / f"nsga2_history{suffix}.json"
         pareto_path = output_directory / f"pareto_front{suffix}.csv"
 
-        output_fronts = list(self._output_pareto_members())
-        pareto_document = [
-            {
-                "generation": generation,
-                "front_size": front_size,
-                "selection": selection,
-                "members": [
-                    {
-                        "fitness": list(individual.fitness.values),
-                        "crowding_distance": _json_distance(distance),
-                        "matrix": individual.matrix.astype(int).tolist(),
-                    }
-                    for individual, distance in zip(members, distances, strict=True)
-                ],
-            }
-            for generation, members, distances, front_size, selection in output_fronts
-        ]
-
-        history_document = {
-            "configuration": {
+        configuration = {
                 "population_size": self.configuration.N,
                 "generations": self.configuration.generations,
                 "crossover_probability": self.configuration.crossover_prob,
@@ -443,11 +455,31 @@ class NSGA2Algorithm:
                 "hypervolume_reference_point": [float(value) for value in self.reference_point],
                 "runtime_seconds": self.runtime_seconds,
                 "pareto_sample_size": PARETO_SAMPLE_SIZE,
-            },
-            "history": self.history,
-            "pareto_history": pareto_document,
         }
-        history_path.write_text(json.dumps(history_document), encoding="utf-8")
+        # Streamed piece by piece (one member's matrix at a time) instead of building the
+        # whole document in memory; the bytes equal json.dumps of the full document.
+        with history_path.open("w", encoding="utf-8") as history_file:
+            history_file.write('{"configuration": ' + json.dumps(configuration))
+            history_file.write(', "history": ' + json.dumps(self.history))
+            history_file.write(', "pareto_history": [')
+            for index, snapshot in enumerate(self.pareto_history):
+                if index:
+                    history_file.write(", ")
+                history_file.write(
+                    json.dumps({"generation": snapshot.generation, "front_size": snapshot.front_size,
+                                "selection": snapshot.selection})[:-1]
+                    + ', "members": ['
+                )
+                for member_index, member in enumerate(snapshot.members):
+                    if member_index:
+                        history_file.write(", ")
+                    history_file.write(json.dumps({
+                        "fitness": list(member.fitness),
+                        "crowding_distance": _json_distance(member.crowding_distance),
+                        "matrix": member.matrix.tolist(),
+                    }))
+                history_file.write("]}")
+            history_file.write("]}")
 
         hypervolume_path = output_directory / f"hypervolume{suffix}.csv"
         with hypervolume_path.open("w", encoding="utf-8", newline="") as csv_file:
@@ -471,18 +503,18 @@ class NSGA2Algorithm:
         with pareto_path.open("w", encoding="utf-8", newline="") as csv_file:
             writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
             writer.writeheader()
-            for generation, members, distances, _, _ in output_fronts:
-                for member_number, (individual, distance) in enumerate(zip(members, distances, strict=True), start=1):
-                    cost, network_condition, expected_concurrency = individual.fitness.values
+            for snapshot in self.pareto_history:
+                for member_number, member in enumerate(snapshot.members, start=1):
+                    cost, network_condition, expected_concurrency = member.fitness
                     writer.writerow(
                         {
-                            "generation": generation,
+                            "generation": snapshot.generation,
                             "member": member_number,
                             "cost": cost,
                             "network_condition": network_condition,
                             "expected_concurrency": expected_concurrency,
-                            "crowding_distance": distance,
-                            "matrix_json": json.dumps(individual.matrix.astype(int).tolist()),
+                            "crowding_distance": member.crowding_distance,
+                            "matrix_json": json.dumps(member.matrix.tolist()),
                         }
                     )
 

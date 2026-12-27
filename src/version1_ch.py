@@ -6,7 +6,7 @@ LABEL = "v1_ch"
 PBF = SWITZERLAND_PBF
 BBOX = None
 POPULATION_SIZE = 100
-GENERATIONS = 60
+GENERATIONS = 80
 
 
 def main(argv=None):

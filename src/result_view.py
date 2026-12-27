@@ -12,6 +12,11 @@ non-overlapping actions. ``solutions[].objectives`` may hold any objectives;
 ``meta.objectives`` optionally gives each a label. ``horizon.condition_scores``
 optionally maps ZK1-ZK5 to the scores the run used for its condition objective.
 
+Cost (matches ``ScheduleIndividual.evaluate``): every repair window costs the
+connection's own repair cost - ``StationConnection.repair_cost``, computed from the
+asset's ``distance_m`` - times the window weight ``horizon.day_cost`` /
+``horizon.night_cost``.
+
 Window convention (matches ``src.algorithm_stuff``):
 window ``2k`` is the day shift of day ``k`` and window ``2k + 1`` the night
 shift that follows.
@@ -21,6 +26,9 @@ import json
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import IO
+
+from src.algorithm_stuff import AssetCondition
+from src.station_graph import StationConnection
 
 SCHEMA_VERSION = 2
 CONDITIONS = ("ZK1", "ZK2", "ZK3", "ZK4", "ZK5")
@@ -61,6 +69,9 @@ def load_result(source: str | Path | IO[str]) -> dict:
         for endpoint in (asset["station_a"], asset["station_b"]):
             if endpoint not in station_ids:
                 raise ValueError(f"asset {asset['asset_id']} references unknown station {endpoint}")
+        distance = asset.get("distance_m")
+        if isinstance(distance, bool) or not isinstance(distance, (int, float)) or not distance > 0:
+            raise ValueError(f"asset {asset['asset_id']} needs a positive distance_m, got {distance!r}")
         asset_ids.add(asset["asset_id"])
 
     window_count = window_count_of(document)
@@ -126,6 +137,23 @@ def solution_by_id(result: dict, solution_id: int) -> dict:
 def objective_label(result: dict, key: str) -> str:
     labels = result.get("meta", {}).get("objective_labels", {})
     return labels.get(key, key.replace("_", " ").capitalize())
+
+
+def connection_of(asset: dict) -> StationConnection:
+    """The station connection an asset stands for; it knows its own repair cost."""
+    return StationConnection(asset["station_a"], asset["station_b"], float(asset["distance_m"]))
+
+
+def action_cost(result: dict, asset: dict, action: dict, condition_before: str) -> float:
+    """Cost of one action: per window, the connection's cost of one condition step times the window weight."""
+    connection = connection_of(asset)
+    state = CONDITIONS.index(condition_before) + 1
+    target = CONDITIONS.index(action["condition_after"]) + 1
+    cost = 0.0
+    for window in _windows(action):
+        state = max(target, state - 1)
+        cost += AssetCondition(connection, state).repair_cost(1) * window_cost(result, window)
+    return cost
 
 
 def _windows(action: dict) -> range:
@@ -227,7 +255,7 @@ def action_rows(result: dict, solution: dict, window: int | None = None) -> list
                 "end": window_end(result, windows[-1]),
                 "condition_before": before,
                 "condition_after": action["condition_after"],
-                "cost": sum(window_cost(result, item) for item in windows),
+                "cost": action_cost(result, asset, action, before),
                 "status": status,
             }
         )

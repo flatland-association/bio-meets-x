@@ -6,10 +6,32 @@ import pytest
 from src import result_view as rv
 from src.nsga2_import import _actions_from_matrix, build_result_from_nsga2
 
-ROOT = Path(__file__).resolve().parent.parent
-RUN = ROOT / "output_data" / "nsga2" / "nsga2_history.json"
-STATIONS = ROOT / "output_data" / "stations.csv"
-CONNECTIONS = ROOT / "output_data" / "connections.csv"
+
+
+@pytest.fixture(scope="module")
+def run_files(tmp_path_factory):
+    """A fresh optimizer run on a small stub graph, so the tests follow the current cost model."""
+    import example_network
+    from station_graph import Station, StationConnection, StationGraph
+
+    stations = tuple(Station(f"s:{i}", f"Station {i}", 8.2 + i * 0.01, 47.45, (str(i),)) for i in range(8))
+    graph = StationGraph(
+        stations=stations,
+        edges=tuple(
+            StationConnection(stations[i].station_id, stations[i + 1].station_id, 1000.0 + 250.0 * i)
+            for i in range(7)
+        ),
+    )
+    folder = tmp_path_factory.mktemp("run")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(example_network, "build_swiss_example_graph", lambda *args, **kwargs: graph)
+        example_network.run_example(
+            "t", folder / "unused.osm.pbf", None,
+            ["--graph-cache", str(folder / "graphs"), "--output", str(folder / "nsga2"),
+             "--population-size", "4", "--generations", "2"],
+        )
+    run_dir = folder / "nsga2"
+    return run_dir / "nsga2_history_t.json", run_dir / "stations_t.csv", run_dir / "connections_t.csv"
 
 
 def test_consecutive_windows_merge_into_one_action_with_one_step_per_window():
@@ -20,8 +42,8 @@ def test_consecutive_windows_merge_into_one_action_with_one_step_per_window():
     ]
 
 
-@pytest.mark.skipif(not RUN.exists(), reason="no committed NSGA-II run")
-def test_committed_run_converts_and_matches_the_optimizer_objectives(tmp_path):
+def test_run_converts_and_matches_the_optimizer_objectives(tmp_path, run_files):
+    RUN, STATIONS, CONNECTIONS = run_files
     result = build_result_from_nsga2(RUN, STATIONS, CONNECTIONS)
     path = tmp_path / "result.json"
     path.write_text(json.dumps(result))
@@ -35,8 +57,8 @@ def test_committed_run_converts_and_matches_the_optimizer_objectives(tmp_path):
         assert cost == pytest.approx(objectives["total_cost"])
 
 
-@pytest.mark.skipif(not RUN.exists(), reason="no committed NSGA-II run")
-def test_wrong_row_order_is_detected(tmp_path):
+def test_wrong_row_order_is_detected(tmp_path, run_files):
+    RUN, STATIONS, CONNECTIONS = run_files
     rows = CONNECTIONS.read_text(encoding="utf-8").splitlines()
     shuffled = tmp_path / "connections.csv"
     shuffled.write_text("\n".join([rows[0], *reversed(rows[1:])]) + "\n", encoding="utf-8")
@@ -44,8 +66,8 @@ def test_wrong_row_order_is_detected(tmp_path):
         build_result_from_nsga2(RUN, STATIONS, shuffled)
 
 
-@pytest.mark.skipif(not RUN.exists(), reason="no committed NSGA-II run")
-def test_different_seed_is_detected(tmp_path):
+def test_different_seed_is_detected(tmp_path, run_files):
+    RUN, STATIONS, CONNECTIONS = run_files
     history = json.loads(RUN.read_text(encoding="utf-8"))
     history["configuration"]["seed"] += 1
     altered = tmp_path / "nsga2_history.json"

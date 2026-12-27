@@ -12,6 +12,48 @@ from src.algorithm_stuff import (
     uniform_row_crossover,
 )
 
+from src.station_graph import (StationGraph, StationConnection, Station)
+
+def simple_graph_setup():
+    #Sets up a traingular StationGraph to be used during tests
+     station_a = Station('001', 'a', 0, 0, [])
+     station_b = Station('002', 'b', 0, 1, [])
+     station_c = Station('003', 'c', 1, 1, [])
+
+     ab = StationConnection('001', '002', 2500.0)
+     bc = StationConnection('002', '003', 3000.5)
+     ac = StationConnection('001', '003', 1250.0)
+
+     graph = StationGraph([station_a, station_b, station_c], [ab, bc, ac])
+
+     return graph
+
+def setup_simple_conditions():
+    graph = simple_graph_setup()
+    conditions = (
+        AssetCondition(graph.edges[0], 5),
+        AssetCondition(graph.edges[1], 3),
+        AssetCondition(graph.edges[2], 1),
+    )
+    return conditions
+
+
+def conditions_on_connections(*states):
+    # One 1 km connection per state, so every repair step costs 1.0 before the window weight.
+    return tuple(
+        AssetCondition(StationConnection(f"s{index}", f"s{index + 1}", 1000.0), state)
+        for index, state in enumerate(states)
+    )
+
+
+def test_station_connection_repair_cost_is_distance_in_km():
+    assert StationConnection("a", "b", 2500.0).repair_cost(None, 1) == pytest.approx(2.5)
+
+
+def test_station_connection_repair_cost_rejects_undefined_improvement():
+    with pytest.raises(ValueError):
+        StationConnection("a", "b", 2500.0).repair_cost(None, 2)
+
 
 def test_asset_condition_rejects_invalid_state():
     with pytest.raises(ValueError, match="1.*5"):
@@ -97,11 +139,7 @@ def test_random_conditions_are_seeded_and_use_the_pilot_distribution():
 
 
 def test_schedule_individual_evaluates_cost_condition_and_concurrency():
-    conditions = (
-        AssetCondition("asset-a", 5),
-        AssetCondition("asset-b", 3),
-        AssetCondition("asset-c", 1),
-    )
+    conditions = setup_simple_conditions()
     matrix = np.zeros((3, 60), dtype=np.uint8)
     matrix[0, [0, 1, 2]] = 1
     matrix[1, 1] = 1
@@ -110,7 +148,8 @@ def test_schedule_individual_evaluates_cost_condition_and_concurrency():
 
     cost, network_condition, expected_concurrency = individual.evaluate()
 
-    assert cost == pytest.approx(5.0)
+    # 2.5 km x (day + night + day) + 3.0005 km x night
+    assert cost == pytest.approx(2.5 * 3.5 + 3.0005 * 1.5)
     assert network_condition == pytest.approx(2.1666666666666665)
     assert expected_concurrency == pytest.approx(4.0 / 60.0)
 
@@ -150,11 +189,7 @@ def test_schedule_individual_rejects_marks_for_zk1_or_zk2():
 
 
 def test_nsga2_initializes_only_valid_schedules():
-    conditions = (
-        AssetCondition("asset-a", 5),
-        AssetCondition("asset-b", 3),
-        AssetCondition("asset-c", 1),
-    )
+    conditions = setup_simple_conditions()
     configuration = AlgorithmConfiguration(8, 2, 0.6, 0.9, 42)
     algorithm = NSGA2Algorithm(conditions, 30, configuration)
 
@@ -205,11 +240,7 @@ def test_per_row_mutation_keeps_valid_repair_counts():
 
 
 def test_nsga2_run_records_every_generation_and_pareto_history():
-    conditions = (
-        AssetCondition("asset-a", 5),
-        AssetCondition("asset-b", 4),
-        AssetCondition("asset-c", 3),
-    )
+    conditions = conditions_on_connections(5, 4, 3)
     configuration = AlgorithmConfiguration(12, 3, 0.6, 0.3, 42)
     algorithm = NSGA2Algorithm(conditions, 30, configuration)
 
@@ -231,11 +262,7 @@ def test_hypervolume_is_positive_and_respects_reference_point():
 
 
 def test_nsga2_writes_hypervolume_plot(tmp_path):
-    conditions = (
-        AssetCondition("asset-a", 5),
-        AssetCondition("asset-b", 4),
-        AssetCondition("asset-c", 3),
-    )
+    conditions = conditions_on_connections(5, 4, 3)
     configuration = AlgorithmConfiguration(8, 2, 0.6, 0.3, 42)
     algorithm = NSGA2Algorithm(conditions, 30, configuration)
     algorithm.run()
@@ -247,11 +274,7 @@ def test_nsga2_writes_hypervolume_plot(tmp_path):
 
 
 def test_nsga2_writes_generation_history_and_pareto_csv(tmp_path):
-    conditions = (
-        AssetCondition("asset-a", 5),
-        AssetCondition("asset-b", 4),
-        AssetCondition("asset-c", 3),
-    )
+    conditions = conditions_on_connections(5, 4, 3)
     configuration = AlgorithmConfiguration(8, 1, 0.6, 0.3, 42)
     algorithm = NSGA2Algorithm(conditions, 30, configuration)
     algorithm.run()
@@ -331,7 +354,9 @@ def _run_for_output(monkeypatch, k):
     from src import algorithm_stuff
 
     monkeypatch.setattr(algorithm_stuff, "PARETO_SAMPLE_SIZE", k)
-    conditions = random_conditions_for_assets(tuple(f"a{i}" for i in range(12)), seed=3)
+    conditions = random_conditions_for_assets(
+        tuple(StationConnection(f"s{i}", f"s{i + 1}", 1000.0) for i in range(12)), seed=3
+    )
     algorithm = NSGA2Algorithm(conditions, 30, AlgorithmConfiguration(12, 3, 0.6, 0.3, 42))
     algorithm.run()
     return algorithm
@@ -345,14 +370,14 @@ def test_history_keeps_top_k_per_generation_and_full_final_front(tmp_path, monke
     document = json.loads(history_path.read_text(encoding="utf-8"))
     pareto = document["pareto_history"]
 
-    assert max(len(front) for front in algorithm.pareto_history) > 2
-    for entry, front in zip(pareto[:-1], algorithm.pareto_history[:-1], strict=True):
+    assert max(snapshot.front_size for snapshot in algorithm.pareto_history) > 2
+    for entry, snapshot in zip(pareto[:-1], algorithm.pareto_history[:-1], strict=True):
         assert entry["selection"] == "top_crowding_distance"
-        assert entry["front_size"] == len(front)
-        assert len(entry["members"]) == min(2, len(front))
+        assert entry["front_size"] == snapshot.front_size
+        assert len(entry["members"]) == min(2, snapshot.front_size)
         assert all("crowding_distance" in member for member in entry["members"])
     assert pareto[-1]["selection"] == "all"
-    assert len(pareto[-1]["members"]) == pareto[-1]["front_size"] == len(algorithm.pareto_history[-1])
+    assert len(pareto[-1]["members"]) == pareto[-1]["front_size"] == algorithm.pareto_history[-1].front_size
     assert document["configuration"]["pareto_sample_size"] == 2
 
 
@@ -378,3 +403,43 @@ def test_pareto_csv_matches_history_selection(tmp_path, monkeypatch):
     json_counts = {entry["generation"]: len(entry["members"]) for entry in document["pareto_history"]}
     assert dict(csv_counts) == json_counts
     assert "crowding_distance" in rows[0]
+
+
+# --- memory: per generation only the sample is kept, as plain matrices ---
+
+
+def test_pareto_history_keeps_only_the_sample_of_earlier_generations(monkeypatch):
+    algorithm = _run_for_output(monkeypatch, k=2)
+
+    for snapshot in algorithm.pareto_history[:-1]:
+        assert len(snapshot.members) == min(2, snapshot.front_size)
+        assert len(snapshot.points) == snapshot.front_size  # the whole front's fitness, for hypervolume
+    final = algorithm.pareto_history[-1]
+    assert len(final.members) == final.front_size
+
+
+def test_pareto_history_stores_matrices_not_individuals(monkeypatch):
+    algorithm = _run_for_output(monkeypatch, k=2)
+
+    for snapshot in algorithm.pareto_history:
+        for member in snapshot.members:
+            assert isinstance(member.matrix, np.ndarray)
+            assert not isinstance(member, ScheduleIndividual)
+            assert isinstance(member.fitness, tuple)
+
+
+def test_stored_sample_matrix_is_a_copy_not_a_view_of_the_archive(monkeypatch):
+    algorithm = _run_for_output(monkeypatch, k=2)
+    matrices = [member.matrix for snapshot in algorithm.pareto_history for member in snapshot.members]
+
+    assert all(matrix.base is None for matrix in matrices)
+
+
+def test_streamed_history_json_has_the_standard_compact_format(tmp_path, monkeypatch):
+    import json
+
+    algorithm = _run_for_output(monkeypatch, k=2)
+    history_path, _ = algorithm.write_output(tmp_path)
+    text = history_path.read_text(encoding="utf-8")
+
+    assert text == json.dumps(json.loads(text))

@@ -33,7 +33,7 @@ in which a repair starts or a connection reopens. The theme lives in `.streamlit
 
 ### Optimizer results
 
-Every `result*.json` below `output_data/` shows up in the app's sidebar.
+Every `result*.json` below `output_data/` or `src/output_data/` shows up in the app's sidebar.
 
 The optimizer is run through one module per example area; all share `src/example_network.run_example`:
 

@@ -14,6 +14,7 @@ Run with:  streamlit run results_app.py
 """
 
 import io
+import json
 from datetime import timedelta
 from pathlib import Path
 
@@ -27,8 +28,9 @@ from src import result_view as rv
 
 ROOT = Path(__file__).resolve().parent
 SAMPLE_RESULT = ROOT / "sample_data" / "sample_result.json"
-# Optimizer runs: every result*.json below this folder is offered in the sidebar.
-RESULTS_DIR = ROOT / "output_data"
+# Optimizer runs: every result*.json below these folders is offered in the sidebar. The version1_* runs write to
+# src/output_data/ (example_network.OUTPUT_ROOT); output_data/ holds older runs.
+RESULTS_DIRS = [ROOT / "output_data", ROOT / "src" / "output_data"]
 PLAY_INTERVAL_SECONDS = 1.0
 
 # --- Visual system -----------------------------------------------------------
@@ -105,7 +107,7 @@ def _load(raw: bytes | None, path: str, modified: float) -> dict:
 
 
 def _result_files() -> dict[str, Path]:
-    files = {str(path.relative_to(ROOT)): path for path in sorted(RESULTS_DIR.glob("**/result*.json"))}
+    files = {str(path.relative_to(ROOT)): path for folder in RESULTS_DIRS for path in sorted(folder.glob("**/result*.json"))}
     files[f"{SAMPLE_RESULT.relative_to(ROOT)} (synthetic sample)"] = SAMPLE_RESULT
     return files
 
@@ -113,7 +115,7 @@ def _result_files() -> dict[str, Path]:
 with st.sidebar:
     st.header("Result")
     result_files = _result_files()
-    chosen_file = st.selectbox("Result file", list(result_files), help=f"Every result*.json below {RESULTS_DIR.name}/")
+    chosen_file = st.selectbox("Result file", list(result_files), help="Every result*.json below " + " and ".join(f"{folder.relative_to(ROOT)}/" for folder in RESULTS_DIRS))
     upload = st.file_uploader("…or upload a result JSON", type="json")
     map_style_label = st.selectbox("Map background", list(MAP_STYLES))
 
@@ -647,6 +649,47 @@ def render_window_views() -> None:
             )
             st.markdown('<div class="biox-muted">Select a row to jump to that repair. Red rows are in progress in the current window.</div>', unsafe_allow_html=True)
 
+
+# Keeps the map's zoom and position across windows. Streamlit identifies a chart by its whole figure, not by its key,
+# so every window with other states mounts a new map and uirevision has nothing to keep; Python gets no zoom events.
+# This script (installed once per page) remembers the view on every pan and zoom and applies it to each new map. The
+# view is forgotten when another result file is chosen (another network).
+MAP_VIEW_SCRIPT = """<script>
+(() => {
+  const key = %s;
+  if (window.__bioxMapKey !== key) { window.__bioxMapKey = key; window.__bioxMapView = null; }
+  if (window.__bioxMapViewInstalled) return;
+  window.__bioxMapViewInstalled = true;
+  const attach = (gd) => {
+    const subplot = gd._fullLayout && gd._fullLayout.map && gd._fullLayout.map._subplot;
+    if (!subplot || subplot.__bioxView) return;
+    subplot.__bioxView = true;
+    // MapLibre directly: Plotly follows the map's moves into its layout, and Plotly.relayout fails while the style
+    // loads. Only the user's moves (with an originalEvent: wheel, drag, double click) are remembered; any other move
+    // is Plotly applying the figure's own center and zoom after an update, which is undone.
+    const map = subplot.map;
+    const restore = () => {
+      const view = window.__bioxMapView;
+      if (!view) return;
+      const center = map.getCenter();
+      if (Math.abs(map.getZoom() - view.zoom) < 1e-6 && Math.abs(center.lng - view.center.lon) < 1e-9
+          && Math.abs(center.lat - view.center.lat) < 1e-9) return;
+      map.jumpTo({center: [view.center.lon, view.center.lat], zoom: view.zoom});
+    };
+    map.on("moveend", (event) => {
+      if (!event.originalEvent) return restore();
+      const center = map.getCenter();
+      window.__bioxMapView = {center: {lon: center.lng, lat: center.lat}, zoom: map.getZoom()};
+    });
+    restore();
+    map.once("idle", restore);
+  };
+  const scan = () => document.querySelectorAll(".js-plotly-plot").forEach(attach);
+  new MutationObserver(scan).observe(document.body, {childList: true, subtree: true});
+  scan();
+})();
+</script>"""
+st.html(MAP_VIEW_SCRIPT % json.dumps(chosen_file), unsafe_allow_javascript=True)
 
 state._timer_on = state.playing
 state._advance_on_tick = False
